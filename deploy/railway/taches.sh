@@ -11,6 +11,7 @@
 #                             SAUVEGARDE_EXTERNE_SCRIPT (exécutable fourni par l'exploitant, reçoit le dossier) ;
 #                             sans lui : code 3, la copie sur le volume n'est PAS une sauvegarde externe
 #   restaurer                 deploy/restaurer.sh (SOURCE=...) ; seulement en maintenance (CPL_MAINTENANCE=1)
+#   finir-restauration        deploy/finir_restauration.sh, après correction (ex. politique définie) ; maintenance
 # Codes : ceux de la commande appelée ; 3 transfert externe absent ; 4 autre tâche en cours.
 set -euo pipefail
 umask 077
@@ -48,6 +49,13 @@ case "$tache" in
     fi
     verrou bash "$deploy/restaurer.sh"
     ;;
-  *) echo "usage : taches.sh migrer | controle | purge [--executer] | nettoyage [--executer] | sauvegarde | restaurer" >&2
+  finir-restauration)
+    if [ "${CPL_MAINTENANCE:-}" != 1 ]; then
+      echo "Refusé : service en marche (redéployer avec CPL_MAINTENANCE=1)." >&2
+      exit 2
+    fi
+    verrou bash "$deploy/finir_restauration.sh"
+    ;;
+  *) echo "usage : taches.sh migrer | controle | purge [--executer] | nettoyage [--executer] | sauvegarde | restaurer | finir-restauration" >&2
      exit 2 ;;
 esac
