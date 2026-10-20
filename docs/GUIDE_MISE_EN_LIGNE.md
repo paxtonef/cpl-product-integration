@@ -113,7 +113,8 @@ fichier `root:cpl-produit` 0640 hors dépôt, ex. `/etc/cpl-produit/montage.env`
 | `PI_LOGIN_THROTTLE_SECRET` | secret HMAC des compteurs de connexion (32 caractères au moins) ; sans lui PI refuse de démarrer et `reset-password` refuse de s'exécuter |
 | `PI_LOGIN_THROTTLE_SECRET_PREVIOUS` | ancien secret, pendant un renouvellement seulement (§5) |
 | `PI_PUBLIC_ORIGIN` | origine exacte du produit (`https://<domaine>[:port]`) exigée de **toute** écriture envoyée par un navigateur (§2) ; à défaut, schéma et hôte vus par PI — à fixer dès qu'un proxy réécrit l'hôte |
-| `PI_TRUSTED_PROXIES` | seulement si un proxy TLS est placé devant PI : ses adresses ; absent, aucun en-tête `X-Forwarded-*` n'est cru |
+| `PI_TRUSTED_PROXIES` | seulement si un proxy TLS à adresses connues est placé devant PI (mode direct) : ses adresses ; absent, aucun en-tête `X-Forwarded-*` n'est cru ; interdit avec `PI_TLS_TERMINATION=proxy` |
+| `PI_TLS_TERMINATION` | `direct` (défaut : HTTPS servi par PI, `PI_TLS_CERT`/`PI_TLS_KEY`) ou `proxy` (HTTPS terminé par un proxy qui transmet en HTTP, ex. Railway ; §6.1) |
 | `PI_PUBLIC_HOST`, `PI_PUBLIC_PORT` | adresse publique d'écoute |
 | `PI_TLS_CERT`, `PI_TLS_KEY` | certificat et clé TLS du domaine |
 | `MONTAGE_DIR` | dossier d'exécution et de journaux (sans `.env`) |
@@ -193,13 +194,43 @@ secret : nouveau secret dans `PI_LOGIN_THROTTLE_SECRET`, ancien dans
 appliqués, aucun compte n'est bloqué par le renouvellement), puis retirer l'ancien ; ses
 compteurs cessent de compter et `purge-sessions` les supprime. L'origine est l'adresse vue par
 PI-05 : sans proxy, `scripts/lancer_montage.sh` lance PI avec `--no-proxy-headers` ; derrière un
-proxy TLS, définir `PI_TRUSTED_PROXIES` (le script passe `--proxy-headers
---forwarded-allow-ips=<ces adresses>`), sinon toutes les connexions partagent l'adresse du proxy.
+proxy TLS à adresses connues, définir `PI_TRUSTED_PROXIES` (le script passe `--proxy-headers
+--forwarded-allow-ips=<ces adresses>`), sinon toutes les connexions partagent l'adresse du proxy. Avec
+`PI_TLS_TERMINATION=proxy` (§6.1), l'adresse du client est inconnue : aucun compteur par adresse, seul
+le compteur par identifiant (100 échecs en 15 min) s'applique.
 **Risque résiduel, non accepté à ce jour par le propriétaire** : un essai réparti sur de
 nombreuses origines contre un même identifiant bloque ce compte 15 min pour toutes les origines,
 titulaire compris, après 100 échecs.
 
 ## 6. Lancement, santé, arrêt, redémarrage
+
+### 6.1 Production derrière un proxy TLS (`PI_TLS_TERMINATION=proxy`, prévu pour Railway)
+
+Pour un hébergeur qui termine le HTTPS public et transmet en HTTP au conteneur (Railway : port
+injecté dans `PORT`). Variables : `PI_TLS_TERMINATION=proxy`, `PI_PUBLIC_HOST` explicite (ex.
+`0.0.0.0`), `PORT` (ou `PI_PUBLIC_PORT`), `PI_PUBLIC_ORIGIN` en `https://` (obligatoire), plus les
+variables communes (§4). Refusés avant tout démarrage (code 2) : `PI_TLS_CERT`, `PI_TLS_KEY`,
+`PI_TRUSTED_PROXIES`, `PI_COOKIE_SECURE=0`, une origine absente ou non `https://`, une valeur de
+`PI_TLS_TERMINATION` autre que `direct` ou `proxy`.
+
+- PI écoute en HTTP (`--no-proxy-headers`) ; VIR et PGDR restent sur 127.0.0.1 ; `/health` répond en
+  HTTP sur le port (contrôle de santé de l'hébergeur).
+- Cookie de session toujours `Secure`, `HttpOnly`, `SameSite=Strict` ; HSTS et en-têtes de sécurité
+  inchangés ; contrôle d'Origine sur `PI_PUBLIC_ORIGIN` ; jeton CSRF inchangé.
+- **Confiance accordée : aucune** aux en-têtes transférés (`X-Forwarded-For`, `X-Forwarded-Proto`,
+  `X-Forwarded-Host`, `X-Real-IP`). La documentation de Railway indique que son bord pose `X-Real-IP` et
+  `X-Forwarded-Proto: https`, mais ne garantit ni l'écrasement d'une valeur fournie par le client, ni des
+  adresses de proxy publiées ; le réseau privé et un proxy TCP ne passent pas par le bord. Ces en-têtes ne
+  servent donc à aucune décision de sécurité.
+- **Limite** : l'adresse du client est inconnue ; la limitation des connexions par adresse est désactivée
+  (seul le compteur par identifiant s'applique : un identifiant est bloqué 15 min après 100 échecs, son
+  titulaire compris — même risque résiduel qu'au §5).
+- Arrêt : SIGTERM au lanceur (processus principal du conteneur) → services arrêtés en 10 s au plus, code
+  0 ; un service qui tombe → montage en échec (code 1). Prévoir un délai de grâce de l'hébergeur d'au moins
+  15 s (Railway : `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, 0 par défaut selon sa documentation).
+- Le mode HTTPS direct (`PI_TLS_TERMINATION` absent ou `direct`) est inchangé.
+
+Vérifié par essais locaux (`tests/test_railway_proxy.py`) ; **aucun essai sur Railway**.
 
 ```bash
 deploy/migrer.sh upgrade                     # avant le premier lancement (§7)
