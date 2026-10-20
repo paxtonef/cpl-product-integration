@@ -11,6 +11,11 @@ session cookie is always ``Secure`` here.
       --host 0.0.0.0 --port 443 --ssl-certfile … --ssl-keyfile … --workers 1 \\
       --no-access-log --no-proxy-headers
 
+Behind a proxy whose forwarded headers are not believed (Railway:
+PI_TLS_TERMINATION=proxy, scripts/lancer_montage.sh), PI listens in plain
+HTTP with ``--no-proxy-headers``; the Origin check uses PI_PUBLIC_ORIGIN
+(required) and the client address is unknown (auth_routes).
+
 ``--no-access-log``: uvicorn's access log would write request paths and
 queries (identifiers); api.access_log writes route templates instead.
 ``--no-proxy-headers`` unless a TLS proxy is in front, and then

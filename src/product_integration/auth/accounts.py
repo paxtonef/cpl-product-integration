@@ -35,6 +35,12 @@ withdrawn its counters no longer apply and are purged when their window and
 lock are over (purge_expired_sessions). A rotation never locks anyone; it
 can at most give one window of extra attempts across the switch.
 
+When the client address is unknown (production behind a TLS proxy whose
+forwarded headers are not believed, PI_TLS_TERMINATION=proxy), origin is
+None: no address-based counter is kept (a shared or forged address would let
+anyone lock every account, or evade the limit), and only the per-login
+counter (ACCOUNT_MAX_FAILURES) applies.
+
 Residual risk, not accepted by anyone here: guessing one login from many
 origins (a distributed attack) still locks that login for every origin after
 ACCOUNT_MAX_FAILURES, its owner included, for LOCKOUT.
@@ -213,17 +219,23 @@ def _digest(kind: str, value: str, key: Optional[bytes] = None) -> str:
                     hashlib.sha256).hexdigest()
 
 
-def _throttle_keys(login: str, origin: str, key: Optional[bytes] = None) -> list[tuple[str, str, str, int]]:
-    """(scope, subject_hash, origin_hash, max failures) for one attempt, under `key` (default: the current secret)."""
-    subject, place = _digest("login", login, key), _digest("origin", origin or "unknown", key)
-    return [
-        ("login_origin", subject, place, MAX_FAILED_ATTEMPTS),
-        ("origin", "", place, ORIGIN_MAX_FAILURES),
-        ("login", subject, "", ACCOUNT_MAX_FAILURES),
-    ]
+def _throttle_keys(login: str, origin: Optional[str], key: Optional[bytes] = None) -> list[tuple[str, str, str, int]]:
+    """(scope, subject_hash, origin_hash, max failures) for one attempt, under `key` (default: the current secret).
+    Without a known client address (origin None) only the per-login key exists."""
+    subject = _digest("login", login, key)
+    keys = []
+    if origin is not None:
+        place = _digest("origin", origin or "unknown", key)
+        keys += [("login_origin", subject, place, MAX_FAILED_ATTEMPTS), ("origin", "", place, ORIGIN_MAX_FAILURES)]
+    keys.append(("login", subject, "", ACCOUNT_MAX_FAILURES))
+    return keys
 
 
-def _throttled(session, login: str, origin: str, now: datetime) -> bool:
+def _scoped(keys, scope: str) -> list[tuple[str, str, str, int]]:
+    return [k for k in keys if k[0] == scope]
+
+
+def _throttled(session, login: str, origin: Optional[str], now: datetime) -> bool:
     """A lock under the current secret or, during a rotation, under the former one."""
     for key in throttle_secrets():
         for scope, subject, place, _ in _throttle_keys(login, origin, key):
@@ -257,21 +269,21 @@ def _record_failure(session, keys, now: datetime) -> None:
             ), {"s": scope, "h": subject, "o": place, "t": now, "u": now + LOCKOUT})
 
 
-def _clear_failures(session, login: str, origin: str) -> None:
+def _clear_failures(session, login: str, origin: Optional[str]) -> None:
     """A success from an origin clears that origin's failures on this login
     only (never the origin-wide nor the login-wide counters)."""
     for key in throttle_secrets():
-        scope, subject, place, _ = _throttle_keys(login, origin, key)[0]
-        session.execute(text(
-            "DELETE FROM pi_auth.login_throttle WHERE scope = :s AND subject_hash = :h AND origin_hash = :o"
-        ), {"s": scope, "h": subject, "o": place})
+        for scope, subject, place, _ in _scoped(_throttle_keys(login, origin, key), "login_origin"):
+            session.execute(text(
+                "DELETE FROM pi_auth.login_throttle WHERE scope = :s AND subject_hash = :h AND origin_hash = :o"
+            ), {"s": scope, "h": subject, "o": place})
 
 
-def authenticate(login: str, password: str, origin: str = "unknown") -> Optional[NewSession]:
+def authenticate(login: str, password: str, origin: Optional[str] = "unknown") -> Optional[NewSession]:
     """Returns a new session, or None. The caller answers every None the
     same way (unknown login, wrong password, throttled or disabled account).
-    `origin` is the client address as seen by the server; only its digest
-    is stored."""
+    `origin` is the client address as seen by the server (None: unknown);
+    only its digest is stored."""
     now = _now()
     throttle_secrets()  # no attempt is examined without the throttling secret
     try:
@@ -279,7 +291,7 @@ def authenticate(login: str, password: str, origin: str = "unknown") -> Optional
     except AccountError:
         burn_verification(password)
         with session_scope() as session:
-            _record_failure(session, _throttle_keys("", origin)[1:2], now)
+            _record_failure(session, _scoped(_throttle_keys("", origin), "origin"), now)
             session.commit()
         return None
     keys = _throttle_keys(login, origin)
@@ -331,7 +343,8 @@ def _revoke_all_sessions(session, account_id: UUID) -> int:
                            {"a": account_id}).rowcount
 
 
-def change_password(principal: Principal, current_password: str, new_password: str, origin: str = "unknown") -> None:
+def change_password(principal: Principal, current_password: str, new_password: str,
+                    origin: Optional[str] = "unknown") -> None:
     """The signed-in user's own change: current password required (and
     throttled like a sign-in), new one checked against the policy and
     different from the current one, then stored and every session of the
@@ -353,7 +366,7 @@ def change_password(principal: Principal, current_password: str, new_password: s
     audit.record("password_change", "success", actor=ref, target=ref)
 
 
-def _change_password(principal: Principal, current_password: str, new_password: str, origin: str) -> None:
+def _change_password(principal: Principal, current_password: str, new_password: str, origin: Optional[str]) -> None:
     now = _now()
     with session_scope() as session:
         row = session.execute(text(

@@ -9,6 +9,10 @@ plain-http loopback test only.
 The origin used for throttling is the client address the server sees
 (request.client); behind a TLS proxy, uvicorn's --proxy-headers with
 --forwarded-allow-ips set to that proxy gives the real client address.
+With PI_TLS_TERMINATION=proxy (a proxy whose forwarded headers are not
+believed, e.g. Railway), the peer is the proxy itself, shared by every
+client: the client address is unknown (None) and no address-based
+throttling is done.
 """
 from __future__ import annotations
 
@@ -55,7 +59,9 @@ def _cookie_secure() -> bool:
     return os.environ.get("PI_COOKIE_SECURE", "1") != "0"
 
 
-def _origin(request: Request) -> str:
+def _origin(request: Request) -> Optional[str]:
+    if os.environ.get("PI_TLS_TERMINATION") == "proxy":
+        return None
     return request.client.host if request.client else "unknown"
 
 

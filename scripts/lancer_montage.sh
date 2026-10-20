@@ -32,6 +32,15 @@
 #   PI_TLS_CERT, PI_TLS_KEY         certificat et clé TLS (fichiers lisibles du seul service)
 #   PI_TRUSTED_PROXIES (facultative) adresses du seul proxy TLS placé devant PI : X-Forwarded-*
 #                                   n'est cru que d'elles ; absente, aucun en-tête de proxy n'est cru.
+# Mode production derrière un proxy TLS (ex. Railway, qui termine le HTTPS public et transmet en HTTP) :
+#   PI_TLS_TERMINATION=proxy        (défaut : direct, HTTPS servi par PI avec PI_TLS_CERT/PI_TLS_KEY)
+#   PI_PUBLIC_HOST                  adresse d'écoute (ex. 0.0.0.0), toujours explicite
+#   PORT (ou PI_PUBLIC_PORT)        port HTTP attendu par le proxy (Railway injecte PORT)
+#   PI_PUBLIC_ORIGIN                origine publique exacte, en https:// (obligatoire : seul repère du
+#                                   contrôle d'Origine, aucun en-tête transféré n'est lu)
+# Interdits dans ce mode : PI_TLS_CERT, PI_TLS_KEY, PI_TRUSTED_PROXIES. Aucun en-tête transféré
+# (X-Forwarded-*, X-Real-IP) n'est cru : l'adresse du client est inconnue, la limitation des connexions
+# par adresse est désactivée (seul le compteur par identifiant s'applique). Cookie toujours Secure.
 # Le faux transport de tri de PGDR (PGDR_V1_TRI, PGDR_V1_ESSAI_TRI) et l'essai de
 # développement (PGDR_V1_DEV_TRIAL) sont refusés en mode production.
 # Un seul processus PI (sessions PGDR en mémoire, perdues au redémarrage).
@@ -68,12 +77,44 @@ export PI05_MEDIA_STORAGE_DIR="${PI05_MEDIA_STORAGE_DIR:-$MONTAGE_DIR/media}"
 production=""
 if [ -n "${PI_FRONTEND_DIST:-}" ]; then
   production=1
-  for name in PI_PUBLIC_HOST PI_PUBLIC_PORT PI_TLS_CERT PI_TLS_KEY; do
-    if [ -z "${!name:-}" ]; then
-      echo "Variable manquante (mode production) : $name" >&2
+  tls_termination="${PI_TLS_TERMINATION:-direct}"
+  case "$tls_termination" in
+    direct)
+      for name in PI_PUBLIC_HOST PI_PUBLIC_PORT PI_TLS_CERT PI_TLS_KEY; do
+        if [ -z "${!name:-}" ]; then
+          echo "Variable manquante (mode production) : $name" >&2
+          exit 2
+        fi
+      done
+      ;;
+    proxy)
+      for name in PI_TLS_CERT PI_TLS_KEY PI_TRUSTED_PROXIES; do
+        if [ -n "${!name:-}" ]; then
+          echo "$name interdit avec PI_TLS_TERMINATION=proxy (TLS terminé par le proxy, aucun en-tête transféré cru)." >&2
+          exit 2
+        fi
+      done
+      if [ -z "${PI_PUBLIC_HOST:-}" ]; then
+        echo "Variable manquante (mode production derrière proxy) : PI_PUBLIC_HOST" >&2
+        exit 2
+      fi
+      PI_PUBLIC_PORT="${PI_PUBLIC_PORT:-${PORT:-}}"
+      if [ -z "$PI_PUBLIC_PORT" ]; then
+        echo "Variable manquante (mode production derrière proxy) : PORT (ou PI_PUBLIC_PORT)" >&2
+        exit 2
+      fi
+      case "${PI_PUBLIC_ORIGIN:-}" in
+        https://?*) ;;
+        *) echo "PI_PUBLIC_ORIGIN requis en https:// avec PI_TLS_TERMINATION=proxy (origine publique exacte)." >&2
+           exit 2 ;;
+      esac
+      export PI_TLS_TERMINATION=proxy
+      ;;
+    *)
+      echo "PI_TLS_TERMINATION : « direct » ou « proxy » attendu." >&2
       exit 2
-    fi
-  done
+      ;;
+  esac
   if [ "${PI_COOKIE_SECURE:-1}" = "0" ]; then
     echo "PI_COOKIE_SECURE=0 interdit en mode production." >&2
     exit 2
@@ -92,6 +133,13 @@ if [ -n "${PI_FRONTEND_DIST:-}" ]; then
     proxy_flags=(--proxy-headers --forwarded-allow-ips "$PI_TRUSTED_PROXIES")
   else
     proxy_flags=(--no-proxy-headers)
+  fi
+  if [ "$tls_termination" = proxy ]; then
+    tls_flags=()
+    pi_health="http://127.0.0.1:${PI_PUBLIC_PORT}/health"
+  else
+    tls_flags=(--ssl-certfile "$PI_TLS_CERT" --ssl-keyfile "$PI_TLS_KEY")
+    pi_health="https://127.0.0.1:${PI_PUBLIC_PORT}/health"
   fi
 fi
 
@@ -114,9 +162,7 @@ pids+=($!)
 if [ -n "$production" ]; then
   python -m uvicorn --factory product_integration.api.production:create_production_app \
     --host "$PI_PUBLIC_HOST" --port "$PI_PUBLIC_PORT" --workers 1 --no-server-header \
-    --no-access-log "${graceful[@]}" "${proxy_flags[@]}" \
-    --ssl-certfile "$PI_TLS_CERT" --ssl-keyfile "$PI_TLS_KEY" >> pi05.log 2>&1 &
-  pi_health="https://127.0.0.1:${PI_PUBLIC_PORT}/health"
+    --no-access-log "${graceful[@]}" "${proxy_flags[@]}" ${tls_flags[@]+"${tls_flags[@]}"} >> pi05.log 2>&1 &
 else
   python -m uvicorn product_integration.api.app:app --host 127.0.0.1 --port "$PI_PORT" --no-access-log \
     "${graceful[@]}" >> pi05.log 2>&1 &
@@ -137,7 +183,12 @@ for url in "http://127.0.0.1:${VIR_PORT}/health" "http://127.0.0.1:${PGDR_PORT}/
   fi
 done
 if [ -n "$production" ]; then
-  echo "Montage prêt : https://${PI_PUBLIC_HOST}:${PI_PUBLIC_PORT}  VIR 127.0.0.1:${VIR_PORT} (${VIR_PROVIDER_MODE})  PGDR 127.0.0.1:${PGDR_PORT}"
+  if [ "$tls_termination" = proxy ]; then
+    public="http://${PI_PUBLIC_HOST}:${PI_PUBLIC_PORT} derrière proxy TLS (${PI_PUBLIC_ORIGIN})"
+  else
+    public="https://${PI_PUBLIC_HOST}:${PI_PUBLIC_PORT}"
+  fi
+  echo "Montage prêt : ${public}  VIR 127.0.0.1:${VIR_PORT} (${VIR_PROVIDER_MODE})  PGDR 127.0.0.1:${PGDR_PORT}"
 else
   echo "Montage prêt : PI-05 http://127.0.0.1:${PI_PORT}  VIR :${VIR_PORT} (${VIR_PROVIDER_MODE})  PGDR :${PGDR_PORT}"
 fi
