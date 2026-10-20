@@ -11,15 +11,26 @@ publication des quatre branches de livraison autorisée et **faite** (§3) ; hé
 (D3), les amendements CPL (D4), l'avance de `main` et les étiquettes (D2), la fenêtre de migration réelle
 et la première purge (D6). Aucun déploiement Railway, achat ou activation de fournisseur.
 
+**État au 2026-10-20 (préparation Railway 1/2 et 2/2)** :
+- publication initiale **faite** : `cpl-conservation-plaque` → `ced7e4b712e144f9fbff07fee17a6ae362ccc091`,
+  `v1-cloture` → `c94d54fd449f9c941390bbf1bf19cb576e08780f`, `vir-v1-cloture` →
+  `ac82781e660fb7e1259bb577c4e5557b38afe5c0`, `pi-cloture-v1` → `84c52cea078fe60207276cf832a4f273faebda34`
+  (commande PI épinglée sur `84c52ce`) ; la branche `pi-railway-proxy` n'est **pas** publiée ;
+- conservation VIR : 30 jours approuvés ; textes PGDR finalisés (clôture PGDR) ;
+- frontend : **finition visuelle encore à faire** avant l'ouverture aux utilisateurs (passe dédiée) ;
+- instrument documentaire (IDC) : hors périmètre, ajoutable ensuite ;
+- nouvelle composition PI pour Railway : code de `b27701c` sur `pi-railway-proxy` (§11, `docs/GUIDE_RAILWAY.md`) ;
+- **aucun déploiement Railway exécuté**.
+
 Sommaire : 1 composition · 2 preuves acquises · 3 publication · 4 installation · 5 configuration et secrets ·
 6 base neuve ou reprise · 7 conservation et amendements · 8 réception sur serveur et retour arrière ·
-9 feuille des décisions · 10 limites de vérification.
+9 feuille des décisions · 10 limites de vérification · 11 Railway.
 
 ## 1. Composition exacte et références de clôture
 
 | Dépôt | Commit installé (composition) | Clôture | Branche de livraison locale | Contient la composition |
 |---|---|---|---|---|
-| PI `cpl-product-integration` | `7620f3b31e700387760b42ebb16b2f23d1e60949` | `801f2fb0bafc19e79f193ead63e59bc2d7e89518` (`docs/CLOTURE_PI_V1.md`) et ce document | `pi-cloture-v1` | oui : `b1ad3b7` et ses ancêtres (conservation 1/3 à 3/3, 3A, 3B, parcours, provenance), puis `5f5eabf`, `7620f3b`, `801f2fb` |
+| PI `cpl-product-integration` | `7620f3b31e700387760b42ebb16b2f23d1e60949` (réceptionnée) ; pour Railway : code de `b27701c51088b247496cab08961166bb8530c27f` (branche `pi-railway-proxy`, non publiée, §11) | `801f2fb0bafc19e79f193ead63e59bc2d7e89518` (`docs/CLOTURE_PI_V1.md`) et ce document | `pi-cloture-v1` | oui : `b1ad3b7` et ses ancêtres (conservation 1/3 à 3/3, 3A, 3B, parcours, provenance), puis `5f5eabf`, `7620f3b`, `801f2fb` |
 | CPL `cpl` | `ced7e4b712e144f9fbff07fee17a6ae362ccc091` | amendements `docs/build/B6_AMENDMENT_REQ_B6_091_…`, `docs/build/B5_AMENDMENT_REQ_B5_116_…` | `cpl-conservation-plaque` | oui : `bc09253` (029), `253ff8f` (030), `ced7e4b` (031) |
 | PGDR `pgdr` | `c94d54fd449f9c941390bbf1bf19cb576e08780f` | même commit (`docs/CLOTURE_PGDR_V1.md`) | `v1-cloture` | oui : `757b4fb`, `55f76ae`, `c94d54f` |
 | VIR `vehicle-identity-resolver` | `a4c0172f02e5535d542ecc6f4d16e0c13f9c6b60` | `ac82781e660fb7e1259bb577c4e5557b38afe5c0` (`docs/CLOTURE_VIR_V1.md`) | `vir-v1-cloture` (`vir-v1-finalisation` s'arrête à `a4c0172`) | oui |
@@ -42,7 +53,7 @@ l'empreinte GGM ; l'installateur refuse toute autre révision. VIR : publier `vi
 | Clôture VIR (`ac82781`) | `docs/CLOTURE_VIR_V1.md` (VIR) | VIR clos au commit `a4c0172` ; contrôle de conservation 20/20 |
 | Conservation CPL/PI, contrôle navigateur des dossiers supprimés | `docs/build/PI_CONSERVATION_COMPTE_RENDU_v0.md`, `docs/RECEPTION.md` 3.15a–r | réussi sur données fictives |
 
-## 3. Procédure de publication (préparée, non faite)
+## 3. Procédure de publication (publication initiale faite le 2026-10-20)
 
 > **Les quatre dépôts distants sont lisibles sans identifiants : publier rend le code public.**
 > Décision **D1** prise par le propriétaire le 2026-10-20 : publication autorisée. **Faite le 2026-10-20**,
@@ -124,7 +135,9 @@ CPL_SRC=/srv/sources/cpl.git GGM_WHEEL=/srv/sources/ggm-1.0.0-py3-none-any.whl \
 /srv/sources/pi/deploy/installer.sh
 ```
 
-**Compatibilité Linux serveur : non exécutée.** Aucun de ces chemins n'est éprouvé sur le serveur.
+**Linux** : l'installateur a été exécuté sous Linux (Debian trixie, `linux/amd64` émulé) lors de la
+construction de l'image Railway, après correction d'un défaut propre à Linux (`359c08f`, §11) ; aucun de ces
+chemins n'est éprouvé sur un serveur ni sur Railway.
 
 ## 5. Configuration de production et secrets attendus (sans valeurs)
 
@@ -318,7 +331,7 @@ jamais présenté comme réel aux utilisateurs) :
 | **D2** Étiquettes et `main` | poser `v1-composition` ou non ; avancer `main` (avance rapide) ou le laisser | étiquettes : commits nommés et repérables ; `main` avancé : la composition devient la référence par défaut ; rien de cela n'est nécessaire au déploiement |
 | **D3** Conservation | une durée en jours ou `illimitee` pour chacun des cinq réglages PI (§7) ; point de départ des identifiants (VIR : **prise**, 30 jours) | sans décision : purge PI refusée (aucune suppression) ; une durée finie rend expurgation et suppression exécutables, de façon irréversible |
 | **D4** Amendements CPL | approuver ou non REQ-B6-091 et REQ-B5-116 | approuvés : expurgation et suppression gouvernées utilisables ; non approuvés : ne pas exécuter la purge des artefacts ni des dossiers (le code reste installé, sans exécution) |
-| **D5** Installation et infrastructure | hébergement **Railway, retenu le 2026-10-20** ; restent : terminaison TLS (§11, point bloquant), accès de la construction à la roue GGM, volume, emplacement des sauvegardes, domaine | voir §11 ; aucun chemin éprouvé sur Railway |
+| **D5** Installation et infrastructure | hébergement **Railway, retenu le 2026-10-20** ; terminaison TLS et accès privé à GGM **préparés** (§11) ; restent : forfait permettant le registre privé, registre, stockage externe des sauvegardes, domaine | voir `docs/GUIDE_RAILWAY.md` ; aucun déploiement Railway |
 | **D6** Calendrier | fenêtre de migration réelle (030/031, après sauvegarde vérifiée) ; date de la première purge réelle | migration : service arrêté pendant la fenêtre, points de non-retour du §6 ; première purge : premières suppressions définitives |
 
 Restent ouvertes, sans devenir de nouvelles exigences (guide §11) : fournisseurs VIR réels (droits non
@@ -329,30 +342,26 @@ marché, validation des textes nouveaux.
 
 - Installation **A** (avec réseau) : **non exercée**.
 - Installation **B** (hors ligne) : **exercée sur macOS arm64 seulement**.
-- **Compatibilité Linux serveur : non exécutée** ; aucun chemin n'est éprouvé sur le serveur.
+- **Linux** : construction et montage exécutés en conteneur `linux/amd64` **émulé** sur Mac arm64 (essai local,
+  `docs/GUIDE_RAILWAY.md` §10) ; ni serveur Linux natif, ni Railway.
 - Droits d'écriture sur les distants : non vérifiés (aucun `push`).
 - Serveur, domaine, certificat, PostgreSQL et secrets de production : non disponibles.
 
-## 11. Railway (hébergement retenu) — constats de préparation
+## 11. Railway (hébergement retenu)
 
-Préparation documentaire seulement : aucun projet, service, volume ni variable Railway créé ; CLI Railway
-présente localement, non utilisée. Les caractéristiques de Railway ci-dessous sont à confirmer sur la
-plateforme au moment de la création du projet.
+Préparé, non déployé : `docs/GUIDE_RAILWAY.md` (architecture, construction avec GGM privé, registre privé,
+services, volume, variables, migrations, santé, arrêt, sauvegarde, restauration, adresse Railway, domaine,
+réception et retour arrière). Points des constats initiaux, résolus :
 
-**Correspondance avec le livrable**
+| Constat initial | Traitement |
+|---|---|
+| Lanceur en HTTPS seulement, Railway transmet en HTTP | mode `PI_TLS_TERMINATION=proxy` (`b66c54c`) : PI en HTTP sur `PORT`, origine fixée par `PI_PUBLIC_ORIGIN`, aucun en-tête transféré cru, limitation par adresse désactivée (seul le compteur par identifiant) |
+| Roue GGM non publiée | contexte de construction local privé, empreinte vérifiée (`deploy/railway/preparer_contexte.sh`) ; **l'image contient GGM, reste privée ; transfert soumis aux droits applicables** |
+| Proxy de confiance | aucune confiance accordée (documentation Railway sans garantie d'assainissement ni adresses publiées) |
+| PostgreSQL | service séparé, réseau privé ; `DATABASE_URL` composée en `postgresql+psycopg2://` |
+| Un volume par service | `/data` (vir, medias, montage, sauvegardes, verrous) ; tâches dans le service applicatif, une à la fois (`deploy/railway/taches.sh`) |
+| Sauvegardes externes | transfert par `SAUVEGARDE_EXTERNE_SCRIPT` (fournisseur non choisi) ; la copie sur le volume n'est pas externe |
 
-| Besoin du montage | Railway | Écart |
-|---|---|---|
-| Un seul point d'entrée public HTTPS, VIR et PGDR sur la boucle locale | un service, port `$PORT`, TLS terminé au bord de Railway, trafic transmis **en HTTP** au conteneur | **bloquant** : `scripts/lancer_montage.sh` en mode production exige `PI_TLS_CERT`/`PI_TLS_KEY` et lance PI en HTTPS ; l'application (`product_integration.api.production`) prévoit un proxy TLS (`--proxy-headers`, cookie toujours `Secure`), le lanceur non |
-| Proxy de confiance (`PI_TRUSTED_PROXIES`) | adresses du bord non fixes | à décider : faire confiance au seul trafic entrant du bord (le conteneur n'est joignable que par lui) |
-| PostgreSQL local | service PostgreSQL du projet, réseau privé, `DATABASE_URL` en variable de référence | conforme (`postgresql://…` accepté) ; client `pg_dump`/`pg_restore` à inclure dans l'image pour `deploy/sauvegarder.sh` |
-| Données persistantes (`VIR_DATABASE_PATH`, `PI05_MEDIA_STORAGE_DIR`, `MONTAGE_DIR`) | un volume par service | regrouper sous un seul point de montage (ex. `/data`) ; un service de tâches planifiées ne verrait pas ce volume : purge et sauvegarde à lancer dans le service principal |
-| Installation (§4, A) | construction par Dockerfile ou constructeur automatique | les quatre dépôts sont publics ; **la roue GGM n'est publiée nulle part** : la construction ne peut pas l'obtenir sans décision (fournie dans le contexte de construction ou hébergée à part) |
-| Secrets (§5) | variables de service (scellables) | conforme à la règle : saisis dans Railway, jamais dans Git ni le chat |
-| `VIR_RETENTION_DAYS=30` | variable de service | à poser explicitement |
-| Sauvegardes hors service | à définir | sauvegarde PostgreSQL de Railway selon l'offre ; sauvegardes du montage (VIR, médias) vers un stockage externe : décision |
-
-**Conséquence.** Le montage livré (`7620f3b`) ne peut pas servir sur Railway sans une adaptation du lanceur
-(mode « TLS terminé par un proxy de confiance », PI en HTTP sur `$PORT`), qui changerait le code de la
-composition réceptionnée. Elle n'est pas faite dans cette passe : à autoriser explicitement, puis à
-réceptionner (essai local en conteneur : démon Docker local présent mais arrêté).
+Restent nécessaires au déploiement : forfait Railway permettant le registre privé (Pro) et un registre privé
+compatible ; stockage externe des sauvegardes (fournisseur et script d'envoi) ; secrets générés ; adresse
+Railway puis domaine ; finition visuelle du frontend avant l'ouverture aux utilisateurs.

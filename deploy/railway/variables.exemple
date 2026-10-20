@@ -1,0 +1,37 @@
+# Variables du service applicatif Railway (modèle, AUCUNE valeur secrète). Les secrets sont saisis
+# directement dans Railway (variables scellées), générés sur un poste de confiance, jamais dans Git,
+# le chat, un argument de commande ou un journal.
+#
+# Déjà fixées dans l'image (deploy/railway/Dockerfile) — ne pas redéfinir sauf raison documentée :
+#   PI_TLS_TERMINATION=proxy  PI_PUBLIC_HOST=0.0.0.0  PI_FRONTEND_DIST  PREFIX
+#   CPL_DONNEES=/data  MONTAGE_DIR=/data/montage  VIR_DATABASE_PATH=/data/vir/vir.db
+#   PI05_MEDIA_STORAGE_DIR=/data/medias  SAUVEGARDES_DIR=/data/sauvegardes
+#   VIR_PROVIDER_MODE=simulated  VIR_RETENTION_DAYS=30 (approuvé le 2026-10-20)
+# PORT : injecté par Railway.
+
+# Base PostgreSQL du projet, par le réseau privé, composée des variables de référence Railway avec le pilote
+# installé (psycopg2) : SQLAlchemy 2.1 choisirait psycopg (non installé) pour une URL « postgresql:// » nue
+DATABASE_URL=postgresql+psycopg2://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
+# Origine publique exacte : l'adresse Railway (https://<service>.up.railway.app) pour la réception initiale,
+# puis le domaine raccordé
+PI_PUBLIC_ORIGIN=
+# Secrets (à générer, variables scellées)
+VIR_SERVICE_TOKEN=
+VIR_DATA_ENCRYPTION_KEY=
+PGDR_IDENTITY_HANDOFF_TOKEN=
+PI_LOGIN_THROTTLE_SECRET=
+# Conservation PI : NON décidées (purge refusée tant qu'elles sont vides ; aucune valeur « illimitee » supposée)
+PI_CONSERVATION_IDENTIFIANTS_JOURS=
+PI_CONSERVATION_DOSSIERS_JOURS=
+PI_CONSERVATION_MEDIAS_JOURS=
+PI_CONSERVATION_JOURNAUX_JOURS=
+PI_CONSERVATION_SAUVEGARDES_JOURS=
+# Transfert externe des sauvegardes : exécutable fourni par l'exploitant sur le volume (fournisseur non choisi)
+SAUVEGARDE_EXTERNE_SCRIPT=
+# Délai de grâce à l'arrêt (0 par défaut chez Railway) : au moins 15 s
+RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15
+# Notice revue (hors image, sur le volume) : absente tant qu'aucune notice n'est installée
+# PGDR_V1_MANIFEST=/data/notice/manifest.yaml
+# Interdits en production : PGDR_V1_TRI, PGDR_V1_ESSAI_TRI, PGDR_V1_DEV_TRIAL, PI_DIALOGUE_HISTORIQUE,
+# PI_TLS_CERT, PI_TLS_KEY, PI_TRUSTED_PROXIES, PI_COOKIE_SECURE=0, VIR_REGCHECK_*, VIR_VINCARIO_*
+# Maintenance (restauration) : CPL_MAINTENANCE=1, le temps de l'opération seulement
