@@ -1,8 +1,15 @@
 # Livraison du système V1 — procès-verbal de livraison
 
-**Statut : préparation.** Rien n'est publié, installé sur un serveur, migré, purgé ni mis en production par
-ce document. Date : 2026-10-20. Descendant purement documentaire de la composition réceptionnée (il n'en fait
-pas partie). Aucune des décisions D1 à D6 (§9) n'est prise.
+**Statut : préparation.** Rien n'est installé sur un serveur, migré, purgé ni mis en production par ce
+document. Date : 2026-10-20. Descendant purement documentaire de la composition réceptionnée (il n'en fait
+pas partie).
+
+**Décisions du propriétaire du 2026-10-20** (consigne « Publication V1 et préparation Railway ») :
+publication des quatre branches de livraison autorisée et **faite** (§3) ; hébergement retenu : **Railway**
+(§11) ; conservation VIR approuvée : **30 jours après création de la résolution**,
+`VIR_RETENTION_DAYS=30` à configurer explicitement. Restent non prises : les autres durées de conservation
+(D3), les amendements CPL (D4), l'avance de `main` et les étiquettes (D2), la fenêtre de migration réelle
+et la première purge (D6). Aucun déploiement Railway, achat ou activation de fournisseur.
 
 Sommaire : 1 composition · 2 preuves acquises · 3 publication · 4 installation · 5 configuration et secrets ·
 6 base neuve ou reprise · 7 conservation et amendements · 8 réception sur serveur et retour arrière ·
@@ -38,7 +45,10 @@ l'empreinte GGM ; l'installateur refuse toute autre révision. VIR : publier `vi
 ## 3. Procédure de publication (préparée, non faite)
 
 > **Les quatre dépôts distants sont lisibles sans identifiants : publier rend le code public.**
-> Décision du propriétaire **D1** (§9), non prise. Aucun `push`, même à blanc, n'a été fait.
+> Décision **D1** prise par le propriétaire le 2026-10-20 : publication autorisée. **Faite le 2026-10-20**,
+> sans forçage, sans toucher `main` : `cpl-conservation-plaque` → `ced7e4b`, `v1-cloture` → `c94d54f`,
+> `vir-v1-cloture` → `ac82781`, `pi-cloture-v1` → `84c52ce` (vérifié par `git ls-remote` sans identifiants).
+> Les commits PI postérieurs à `84c52ce` (dont celui-ci) ne sont pas publiés.
 
 Distants (`origin`, HTTPS GitHub, compte `paxtonef`), lus par `git fetch` dans des clones nus dédiés le
 2026-10-20 :
@@ -162,8 +172,9 @@ PI_SESSION_MAX_HOURS=
 PGDR_V1_MANIFEST=
 PGDR_V1_APPLICABILITE=          # facultatif
 PGDR_V1_RATTACHEMENT=           # facultatif
-# Conservation : aucune valeur décidée (D3)
-VIR_RETENTION_DAYS=             # ATTENTION : absent, le code VIR applique 30 jours, NON APPROUVÉS par le propriétaire
+# Conservation
+VIR_RETENTION_DAYS=30           # approuvé le 2026-10-20 : 30 jours après création de la résolution ; à poser EXPLICITEMENT
+# Les cinq durées suivantes ne sont pas décidées (D3)
 PI_CONSERVATION_IDENTIFIANTS_JOURS=
 PI_CONSERVATION_DOSSIERS_JOURS=
 PI_CONSERVATION_MEDIAS_JOURS=
@@ -253,7 +264,7 @@ Aucune base réelle n'a été ouverte. Toujours dans cet ordre, services arrêt�
 | `PI_CONSERVATION_MEDIAS_JOURS` (médias envoyés ; liés à aucun dossier) | `envoi` | **absente** | fichiers supprimés, « no longer kept » | durée ou `illimitee` |
 | `PI_CONSERVATION_JOURNAUX_JOURS` (journaux tournés) | dernière modification du fichier | **absente** | fichiers tournés supprimés (rotation : exploitant) | durée ou `illimitee` ; rotation |
 | `PI_CONSERVATION_SAUVEGARDES_JOURS` (sauvegardes, médias et copie VIR mis de côté par une restauration) | date du manifeste | **absente** | dossiers ou copies reconnus supprimés ; non reconnus jamais | durée ou `illimitee` |
-| `VIR_RETENTION_DAYS` (stockage VIR chiffré) | création de l'enregistrement VIR | **absente** ; **sans réglage explicite, le serveur purgerait VIR à 30 jours (défaut du code), durée non approuvée** | purge VIR à chaque écriture et `vir purge` | accepter ou remplacer les 30 jours |
+| `VIR_RETENTION_DAYS` (stockage VIR chiffré) | création de la résolution VIR | **30 jours, approuvés le 2026-10-20** ; à configurer explicitement (le défaut du code ne tient pas lieu de configuration) | purge VIR à chaque écriture et `vir purge` | **prise** |
 
 Sans politique, la simulation fonctionne et l'exécution est refusée avant toute écriture ; une réouverture
 après restauration reste bloquée. Commandes à planifier après D3 (ex. timer systemd quotidien) :
@@ -303,11 +314,11 @@ jamais présenté comme réel aux utilisateurs) :
 
 | Décision | Options | Conséquences |
 |---|---|---|
-| **D1** Publier | publier les quatre branches de livraison (§3) / ne pas publier | publier : code public (dépôts lisibles sans identifiants), installation A possible depuis GitHub ; ne pas publier : installation par clones transférés uniquement |
+| **D1** Publier | **prise le 2026-10-20 : publié** (§3) | code public ; installation A possible depuis GitHub |
 | **D2** Étiquettes et `main` | poser `v1-composition` ou non ; avancer `main` (avance rapide) ou le laisser | étiquettes : commits nommés et repérables ; `main` avancé : la composition devient la référence par défaut ; rien de cela n'est nécessaire au déploiement |
-| **D3** Conservation | une durée en jours ou `illimitee` pour chacun des six réglages (§7) ; point de départ des identifiants ; accepter ou remplacer les 30 jours de VIR | sans décision : purge PI refusée (aucune suppression), mais VIR purgerait à 30 jours non approuvés ; une durée finie rend expurgation et suppression exécutables, de façon irréversible |
+| **D3** Conservation | une durée en jours ou `illimitee` pour chacun des cinq réglages PI (§7) ; point de départ des identifiants (VIR : **prise**, 30 jours) | sans décision : purge PI refusée (aucune suppression) ; une durée finie rend expurgation et suppression exécutables, de façon irréversible |
 | **D4** Amendements CPL | approuver ou non REQ-B6-091 et REQ-B5-116 | approuvés : expurgation et suppression gouvernées utilisables ; non approuvés : ne pas exécuter la purge des artefacts ni des dossiers (le code reste installé, sans exécution) |
-| **D5** Installation et infrastructure | A (réseau vers PyPI et npm) ou B (hors ligne, roues et cache préparés pour la plateforme) ; serveur, système, domaine, certificat, PostgreSQL, gestion des secrets, emplacement des sauvegardes | A : plus simple, exige la publication ou des clones ; B : prépare un dépôt de roues par plateforme ; dans les deux cas, chemin non encore éprouvé sur le serveur |
+| **D5** Installation et infrastructure | hébergement **Railway, retenu le 2026-10-20** ; restent : terminaison TLS (§11, point bloquant), accès de la construction à la roue GGM, volume, emplacement des sauvegardes, domaine | voir §11 ; aucun chemin éprouvé sur Railway |
 | **D6** Calendrier | fenêtre de migration réelle (030/031, après sauvegarde vérifiée) ; date de la première purge réelle | migration : service arrêté pendant la fenêtre, points de non-retour du §6 ; première purge : premières suppressions définitives |
 
 Restent ouvertes, sans devenir de nouvelles exigences (guide §11) : fournisseurs VIR réels (droits non
@@ -321,3 +332,27 @@ marché, validation des textes nouveaux.
 - **Compatibilité Linux serveur : non exécutée** ; aucun chemin n'est éprouvé sur le serveur.
 - Droits d'écriture sur les distants : non vérifiés (aucun `push`).
 - Serveur, domaine, certificat, PostgreSQL et secrets de production : non disponibles.
+
+## 11. Railway (hébergement retenu) — constats de préparation
+
+Préparation documentaire seulement : aucun projet, service, volume ni variable Railway créé ; CLI Railway
+présente localement, non utilisée. Les caractéristiques de Railway ci-dessous sont à confirmer sur la
+plateforme au moment de la création du projet.
+
+**Correspondance avec le livrable**
+
+| Besoin du montage | Railway | Écart |
+|---|---|---|
+| Un seul point d'entrée public HTTPS, VIR et PGDR sur la boucle locale | un service, port `$PORT`, TLS terminé au bord de Railway, trafic transmis **en HTTP** au conteneur | **bloquant** : `scripts/lancer_montage.sh` en mode production exige `PI_TLS_CERT`/`PI_TLS_KEY` et lance PI en HTTPS ; l'application (`product_integration.api.production`) prévoit un proxy TLS (`--proxy-headers`, cookie toujours `Secure`), le lanceur non |
+| Proxy de confiance (`PI_TRUSTED_PROXIES`) | adresses du bord non fixes | à décider : faire confiance au seul trafic entrant du bord (le conteneur n'est joignable que par lui) |
+| PostgreSQL local | service PostgreSQL du projet, réseau privé, `DATABASE_URL` en variable de référence | conforme (`postgresql://…` accepté) ; client `pg_dump`/`pg_restore` à inclure dans l'image pour `deploy/sauvegarder.sh` |
+| Données persistantes (`VIR_DATABASE_PATH`, `PI05_MEDIA_STORAGE_DIR`, `MONTAGE_DIR`) | un volume par service | regrouper sous un seul point de montage (ex. `/data`) ; un service de tâches planifiées ne verrait pas ce volume : purge et sauvegarde à lancer dans le service principal |
+| Installation (§4, A) | construction par Dockerfile ou constructeur automatique | les quatre dépôts sont publics ; **la roue GGM n'est publiée nulle part** : la construction ne peut pas l'obtenir sans décision (fournie dans le contexte de construction ou hébergée à part) |
+| Secrets (§5) | variables de service (scellables) | conforme à la règle : saisis dans Railway, jamais dans Git ni le chat |
+| `VIR_RETENTION_DAYS=30` | variable de service | à poser explicitement |
+| Sauvegardes hors service | à définir | sauvegarde PostgreSQL de Railway selon l'offre ; sauvegardes du montage (VIR, médias) vers un stockage externe : décision |
+
+**Conséquence.** Le montage livré (`7620f3b`) ne peut pas servir sur Railway sans une adaptation du lanceur
+(mode « TLS terminé par un proxy de confiance », PI en HTTP sur `$PORT`), qui changerait le code de la
+composition réceptionnée. Elle n'est pas faite dans cette passe : à autoriser explicitement, puis à
+réceptionner (essai local en conteneur : démon Docker local présent mais arrêté).
