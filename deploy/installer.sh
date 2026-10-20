@@ -48,7 +48,9 @@ fetch pi "$pi_repo" "$PI_COMMIT"
 pip="$PREFIX/venv/bin/pip"
 "$pip" -q install --upgrade pip
 "$pip" -q install --no-deps -r "$PREFIX/src/pi/deploy/requirements.lock"
-# Les composants depuis des copies de build dans $PREFIX (jamais depuis les dépôts d'origine)
+# Les composants depuis des copies de build dans $PREFIX (jamais depuis les dépôts d'origine).
+# rsync ne crée pas le dossier parent sous Linux (rsync 3.x) : $PREFIX/build est créé d'abord.
+mkdir -p "$PREFIX/build"
 for c in vir pgdr cpl pi; do
   rsync -a --exclude .git "$PREFIX/src/$c/" "$PREFIX/build/$c/"
 done
