@@ -94,7 +94,8 @@ def _paths(routes) -> set[tuple[str, str]]:
     return out
 
 
-LEGACY = {("POST", "/cases/{case_id}/diagnostics"), ("POST", "/cases/{case_id}/diagnostics/{execution_id}/answers")}
+LEGACY = {("POST", "/cases/{case_id}/diagnostics"), ("POST", "/cases/{case_id}/diagnostics/{execution_id}/answers"),
+          ("POST", "/media")}   # its photo entry (security D3, tests/test_securite_media.py)
 PRODUCT_API = {
     ("GET", "/health"), ("POST", "/auth/login"), ("POST", "/auth/logout"), ("POST", "/auth/password"),
     ("GET", "/auth/session"), ("GET", "/me"), ("GET", "/contacts/{contact_id}"), ("POST", "/vehicles"),
@@ -102,7 +103,7 @@ PRODUCT_API = {
     ("GET", "/cases/{case_id}/vir"), ("POST", "/cases/{case_id}/vir/clarifications"),
     ("POST", "/cases/{case_id}/vir/confirmations"), ("PUT", "/cases/{case_id}/vir/confirmations/{field_path}"),
     ("DELETE", "/cases/{case_id}/vir/confirmations/{field_path}"), ("GET", "/executions/{execution_id}"),
-    ("GET", "/executions/{execution_id}/artifact"), ("POST", "/media"),
+    ("GET", "/executions/{execution_id}/artifact"),
     ("POST", "/cases/{case_id}/notice-parcours"), ("GET", "/cases/{case_id}/notice-results"),
     ("GET", "/v1"), ("POST", "/v1/parcours/{pid}/record"), ("GET", "/v1/parcours/{pid}{sub_path:path}"),
     ("POST", "/v1/parcours/{pid}{sub_path:path}"),

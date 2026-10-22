@@ -119,7 +119,7 @@ fichier `root:cpl-produit` 0640 hors dépôt, ex. `/etc/cpl-produit/montage.env`
 | `PI_TLS_CERT`, `PI_TLS_KEY` | certificat et clé TLS du domaine |
 | `MONTAGE_DIR` | dossier d'exécution et de journaux (sans `.env`) |
 | `VIR_DATABASE_PATH` | fichier SQLite de VIR (chemin absolu, persistant) |
-| `PI05_MEDIA_STORAGE_DIR` | médias envoyés (persistant) |
+| `PI05_MEDIA_STORAGE_DIR` | médias envoyés (persistant) ; la production n'en reçoit plus (`POST /media` réservé à l'ancien dialogue, sécurité D3) ; le dossier reste requis pour les médias déjà présents, leur purge, la sauvegarde et la restauration |
 | `PI_FRONTEND_DIST` | `$PREFIX/frontend-dist` (active le mode production) |
 | `VIR_RETENTION_DAYS` | durée de conservation VIR (stockage VIR seulement) : **décision du propriétaire, non prise** (§9) |
 | `PI_CONSERVATION_IDENTIFIANTS_JOURS`, `PI_CONSERVATION_DOSSIERS_JOURS`, `PI_CONSERVATION_MEDIAS_JOURS`, `PI_CONSERVATION_JOURNAUX_JOURS`, `PI_CONSERVATION_SAUVEGARDES_JOURS` | politique de conservation par catégorie (§9) : nombre entier de jours ou `illimitee` ; **aucune valeur décidée, aucune par défaut** |
@@ -147,7 +147,8 @@ qui reste à vérifier et la prochaine étape, puis « Voir les consignes de sé
 de PGDR (écran fixe, puis l'écran de sécurité validé selon la couleur du voyant), jamais une impasse.
 
 Clôture PGDR V1 : le produit ne sert plus l'ancien diagnostic par dialogue (texte libre de la plainte,
-questions, rapport de préparation garagiste). Le point d'entrée de production ne l'inclut jamais ; une
+questions, rapport de préparation garagiste), ni son envoi de photo dans le stockage de PI (`POST /media`,
+rattaché à l'ancien dialogue par la sécurité D3). Le point d'entrée de production ne l'inclut jamais ; une
 construction du frontend ne le relie que si `VITE_PI_DIALOGUE_HISTORIQUE=1` (essais seulement, avec
 `PI_DIALOGUE_HISTORIQUE=1` côté API de développement). Ne pas les définir en production.
 

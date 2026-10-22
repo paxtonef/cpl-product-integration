@@ -555,7 +555,9 @@ def _diagnostic_response(result, case_id: UUID) -> DiagnosticResponse:
     )
 
 
-@router.post("/media", response_model=MediaUploadResponse, status_code=201)
+# Security D3: the upload is the legacy dialogue's photo entry only (its sole consumer, start_diagnostic_route), so
+# it lives on that router and is never served by the production entry. Storage, ownership and purge are unchanged.
+@legacy_dialogue_router.post("/media", response_model=MediaUploadResponse, status_code=201)
 async def upload_media_route(
     file: UploadFile = File(...),
     media_storage: LocalMediaStorage = Depends(get_media_storage),
