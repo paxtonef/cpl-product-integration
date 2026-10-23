@@ -6,6 +6,7 @@ const startCaseVIR = vi.fn()
 vi.mock('../../src/api/client', () => ({ apiClient: { startCaseVIR: (...args: unknown[]) => startCaseVIR(...args) } }))
 
 import { StartCaseForm } from '../../src/routes/Registration'
+import { fr } from '../../src/textes/fr'
 
 const CONSENT = 'I agree that my VIN or registration number is sent to the vehicle-data providers to identify my vehicle'
 
@@ -88,5 +89,100 @@ describe('StartCaseForm consent to the external lookup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(startCaseVIR).toHaveBeenCalledTimes(1))
     expect(startCaseVIR.mock.calls[0][0].consent).toEqual({ external_lookup_allowed: true })
+  })
+})
+
+function fillAndSubmit({ vin, plate }: { vin?: string; plate?: string }) {
+  if (vin !== undefined) fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: vin } })
+  if (plate !== undefined) {
+    fireEvent.change(screen.getByLabelText("Registration number (if you don't have the VIN)"), { target: { value: plate } })
+  }
+  fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
+  fireEvent.click(screen.getByLabelText(CONSENT))
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+}
+
+// BF-03: VIR's own rule (17 characters once trimmed), checked before any call; nothing else is checked here.
+describe('StartCaseForm VIN length', () => {
+  beforeEach(() => {
+    startCaseVIR.mockReset()
+    startCaseVIR.mockResolvedValue({ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'RESOLVED' })
+  })
+
+  it.each(['VF3XXXXXXXXXXXXX', 'VF3XXXXXXXXXXXXXXX', 'VF3'])('refuses %s before any call', (vin) => {
+    renderForm()
+    fillAndSubmit({ vin })
+    expect(screen.getByRole('alert')).toHaveTextContent(fr.validation.vinLongueur)
+    expect(startCaseVIR).not.toHaveBeenCalled()
+  })
+
+  it('refuses a VIN of the wrong length even with a plate', () => {
+    renderForm()
+    fillAndSubmit({ vin: 'VF3XXX', plate: 'AB-123-CD' })
+    expect(screen.getByRole('alert')).toHaveTextContent(fr.validation.vinLongueur)
+    expect(startCaseVIR).not.toHaveBeenCalled()
+  })
+
+  it('does not reject 17 characters (spaces around ignored, I/O/Q left to VIR)', async () => {
+    renderForm()
+    fillAndSubmit({ vin: '  VF3IOQXXXXXXXXXXX  ' })
+    await waitFor(() => expect(startCaseVIR).toHaveBeenCalledTimes(1))
+    expect(startCaseVIR.mock.calls[0][0].vin).toBe('VF3IOQXXXXXXXXXXX')
+  })
+
+  it('does not apply to a plate alone', async () => {
+    renderForm()
+    fillAndSubmit({ plate: 'AB-123-CD' })
+    await waitFor(() => expect(startCaseVIR).toHaveBeenCalledTimes(1))
+  })
+})
+
+// BF-02 and BF-04: after VIR_TECHNICAL_FAILURE, no raw detail and no "Continue" to a case page that would answer
+// "not found"; a new identification of the same vehicle (same asset_id) asks again for the identifiers and the
+// consent. Any other result keeps its "Continue".
+describe('StartCaseForm after VIR_TECHNICAL_FAILURE', () => {
+  beforeEach(() => {
+    startCaseVIR.mockReset()
+    startCaseVIR.mockResolvedValueOnce({
+      outcome: 'VIR_TECHNICAL_FAILURE', case_id: 'case-failed', asset_id: 'asset-1',
+      detail: 'VIR technical failure: raw internal detail',
+    })
+    startCaseVIR.mockResolvedValueOnce({
+      outcome: 'SUCCESS', case_id: 'case-2', asset_id: 'asset-1', vir_resolution_status: 'UNRESOLVED',
+    })
+  })
+
+  it('shows the neutral message, offers no continuation, then identifies the same vehicle again', async () => {
+    renderForm()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    await screen.findByText(fr.identification.echec)
+    expect(screen.queryByText(/raw internal detail/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    expect(screen.getByRole('link', { name: fr.commun.retourDossiers })).toHaveAttribute('href', '/')
+
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.recommencer }))
+    expect(screen.getByLabelText('VIN', { exact: true })).toHaveValue('')
+    expect(screen.getByLabelText("Registration number (if you don't have the VIN)")).toHaveValue('')
+    expect(screen.getByLabelText(CONSENT)).not.toBeChecked()
+
+    fillAndSubmit({ plate: 'AB-123-CD' })
+    await screen.findByText('Résultat : Informations insuffisantes pour identifier le véhicule')
+    expect(startCaseVIR).toHaveBeenCalledTimes(2)
+    expect(startCaseVIR.mock.calls[1][0]).toMatchObject({ asset_id: 'asset-1', contact_id: 'contact-1' })
+    expect(startCaseVIR.mock.calls[1][0].request_id).not.toBe(startCaseVIR.mock.calls[0][0].request_id)
+    expect(startCaseVIR.mock.calls[1][0].case_idempotency_key).not.toBe(startCaseVIR.mock.calls[0][0].case_idempotency_key)
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+  })
+
+  it('keeps no plate nor VIN in browser storage', async () => {
+    const setItem = vi.spyOn(window.Storage.prototype, 'setItem')
+    renderForm()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX', plate: 'AB-123-CD' })
+    await screen.findByText(fr.identification.echec)
+    expect(setItem).not.toHaveBeenCalled()
+    expect(document.cookie).toBe('')
+    setItem.mockRestore()
+    expect(document.body.innerHTML).not.toContain('VF3XXXXXXXXXXXXXX')
+    expect(document.body.innerHTML).not.toContain('AB-123-CD')
   })
 })

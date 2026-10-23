@@ -1,0 +1,51 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { VIRResolutionPanel } from '../../src/components/VIRResolutionPanel'
+import { fr } from '../../src/textes/fr'
+
+// BF-05: CPL's resolution status (as PI returns it after POST /cases) is shown with its French label, never
+// as a raw code, never merged into "Resolved"; a partial identity is not an established one; FAILED names no
+// cause; an unknown code stays as given.
+describe('VIRResolutionPanel status', () => {
+  const cases: [string, string][] = [
+    ['RESOLVED', 'Véhicule identifié'],
+    ['PARTIALLY_RESOLVED', 'Identification provisoire'],
+    ['AMBIGUOUS', 'Plusieurs véhicules possibles : une précision est nécessaire'],
+    ['UNRESOLVED', 'Informations insuffisantes pour identifier le véhicule'],
+    ['CONTRADICTORY', 'Informations contradictoires entre les sources'],
+    ['FAILED', 'Identification non effectuée'],
+  ]
+
+  it.each(cases)('%s is shown as « %s »', (code, label) => {
+    render(<VIRResolutionPanel result={{ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: code }} />)
+    expect(screen.getByText(`Résultat : ${label}`)).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(`\\b${code}\\b`))).toBeNull()
+    expect(screen.queryByText(/Resolved/)).toBeNull()
+  })
+
+  it('never claims a verified identification: the origin of the data is not given by this response', () => {
+    render(<VIRResolutionPanel result={{ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'RESOLVED' }} />)
+    expect(screen.getByText(fr.identification.resultatOrigineNonIndiquee)).toBeInTheDocument()
+    expect(screen.queryByText(/vérifié/i)).toBeNull()
+  })
+
+  it('shows an unknown code as given', () => {
+    render(<VIRResolutionPanel result={{ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'SOMETHING_NEW' }} />)
+    expect(screen.getByText('Résultat : SOMETHING_NEW')).toBeInTheDocument()
+  })
+})
+
+// BF-02: after VIR_TECHNICAL_FAILURE the raw technical detail is not shown, and no cause is asserted.
+describe('VIRResolutionPanel after VIR_TECHNICAL_FAILURE', () => {
+  it('shows the neutral message, not the detail', () => {
+    render(
+      <VIRResolutionPanel
+        result={{ outcome: 'VIR_TECHNICAL_FAILURE', case_id: 'case-1', detail: 'VIR technical failure: raw internal detail' }}
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(fr.identification.echec)
+    expect(screen.queryByText(/raw internal detail/)).toBeNull()
+    expect(screen.queryByText(/Résultat :/)).toBeNull()
+    expect(screen.queryByText(/indisponible|insuffisantes/i)).toBeNull()
+  })
+})

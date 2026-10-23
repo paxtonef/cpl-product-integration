@@ -1,11 +1,16 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { ApiError } from '../api/errors'
 import { ErrorBanner } from '../components/ErrorBanner'
 import { RegistrationForm, type RegistrationResult } from '../components/RegistrationForm'
-import { VIRResolutionPanel } from '../components/VIRResolutionPanel'
+import { VIRResolutionPanel, VIR_TECHNICAL_FAILURE } from '../components/VIRResolutionPanel'
 import type { CaseVIRResponse } from '../api/types'
+import { fr } from '../textes/fr'
+
+// VIR refuses a VIN whose trimmed length is not 17 (VIR resolution.py, VIR-IN-003); its characters are left
+// to VIR.
+const VIN_LENGTH = 17
 
 // VIR V1 resolves only for a registration country chosen explicitly by the
 // user (VIR's countries.yaml: France is the only enabled one); never preselected
@@ -27,6 +32,10 @@ export function StartCaseForm({ contactId, assetId }: { contactId: string; asset
     setError(null)
     if (!vin.trim() && !registrationNumber.trim()) {
       setError(new ApiError('VALIDATION', 'Please enter a VIN or a registration number.', 422))
+      return
+    }
+    if (vin.trim() && vin.trim().length !== VIN_LENGTH) {
+      setError(new ApiError('VALIDATION', fr.validation.vinLongueur, 422))
       return
     }
     if (!registrationCountry) {
@@ -54,6 +63,9 @@ export function StartCaseForm({ contactId, assetId }: { contactId: string; asset
         setStatus('ready')
         return
       }
+      // The plate and the VIN are not kept once the lookup is done: a new attempt asks for them again.
+      setVin('')
+      setRegistrationNumber('')
       setResult(response)
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError('UNEXPECTED', 'Something went wrong.', 500))
@@ -61,7 +73,29 @@ export function StartCaseForm({ contactId, assetId }: { contactId: string; asset
     }
   }
 
+  function startAgain() {
+    // Same vehicle (same asset_id), new lookup: the identifiers and the consent are asked for again.
+    setResult(null)
+    setConsent(false)
+    setError(null)
+    setStatus('ready')
+  }
+
   if (result?.case_id) {
+    if (result.outcome === VIR_TECHNICAL_FAILURE) {
+      // No VIR result was recorded: the case page could only answer "not found", so it is not offered.
+      return (
+        <div>
+          <VIRResolutionPanel result={result} />
+          <button type="button" onClick={startAgain}>
+            {fr.identification.recommencer}
+          </button>
+          <p>
+            <Link to="/">{fr.commun.retourDossiers}</Link>
+          </p>
+        </div>
+      )
+    }
     return (
       <div>
         <VIRResolutionPanel result={result} />

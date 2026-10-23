@@ -1,27 +1,38 @@
 import type { CaseVIRResponse } from '../api/types'
+import { fr, libelleStatutCpl } from '../textes/fr'
 
-const ADMISSIBLE_NO_QUESTIONS = new Set([
-  'resolved',
-  'provisionally_resolved',
-  'insufficient_data',
-  'contradictory',
-])
+// PI's single outcome for any VIR error (VIR unreachable, identifier refused, country not covered): no VIR
+// result is recorded for the case, and the cause is not known here.
+export const VIR_TECHNICAL_FAILURE = 'VIR_TECHNICAL_FAILURE'
 
 export function isClarificationRequired(status: string | null | undefined, hasQuestions: boolean): boolean {
   return status?.toLowerCase() === 'ambiguous' && hasQuestions
 }
 
+// vir_resolution_status carries CPL's resolution status (RESOLVED, PARTIALLY_RESOLVED, …), shown with its
+// French presentation label; an unknown code is shown as is. This response does not say whether the data
+// were simulated, so the status is never presented as a verified identification.
 export function VIRResolutionPanel({ result }: { result: CaseVIRResponse }) {
-  const status = result.vir_resolution_status?.toLowerCase()
+  if (result.outcome === VIR_TECHNICAL_FAILURE) {
+    return (
+      <div>
+        <h2>Vehicle identity resolution</h2>
+        <p role="status">{fr.identification.echec}</p>
+      </div>
+    )
+  }
+  const status = result.vir_resolution_status
   return (
     <div>
       <h2>Vehicle identity resolution</h2>
-      <p>
-        Status:{' '}
-        <strong>
-          {status && ADMISSIBLE_NO_QUESTIONS.has(status) ? 'Resolved' : result.vir_resolution_status}
-        </strong>
-      </p>
+      {status && (
+        <>
+          <p>
+            <strong>{fr.identification.resultatStatut(libelleStatutCpl(status))}</strong>
+          </p>
+          <p>{fr.identification.resultatOrigineNonIndiquee}</p>
+        </>
+      )}
       {result.detail && <p>{result.detail}</p>}
     </div>
   )

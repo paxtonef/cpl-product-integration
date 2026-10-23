@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { registerAndResolveVehicle, signIn } from './helpers'
+import { fr } from '../../src/textes/fr'
 
 // H. Return to existing Case (structuring §21-H): close the browser
 // context entirely, open a new one, navigate directly to /cases/{id}. The
@@ -14,7 +15,7 @@ test('H. return to existing Case via a genuinely new browser context', async ({ 
   await signIn(newPage)
   await expect(newPage).toHaveURL(new RegExp(`/cases/${caseId}$`))
 
-  await expect(newPage.getByRole('heading', { name: 'Vehicle identity resolved' })).toBeVisible()
+  await expect(newPage.getByRole('heading', { name: fr.dossier.titre })).toBeVisible()
   await expect(newPage.getByRole('link', { name: 'Start a diagnostic' })).toBeVisible()
   await newContext.close()
 })
