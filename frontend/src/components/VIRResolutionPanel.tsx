@@ -38,7 +38,13 @@ export function VIRResolutionPanel({ result }: { result: CaseVIRResponse }) {
           <p>{fr.identification.resultatOrigineNonIndiquee}</p>
         </>
       )}
-      {result.detail && <p>{result.detail}</p>}
+      {/* PI's variable technical message stays available, only in the folded detail, never as a main message (R1). */}
+      {result.detail && (
+        <details data-testid="detail-technique">
+          <summary>{fr.vehicule.detailsTechniques}</summary>
+          {result.detail}
+        </details>
+      )}
     </div>
   )
 }

@@ -19,7 +19,7 @@ vi.mock('../../src/components/NoticeParcoursLauncher', () => ({ NoticeParcoursLa
 import { CaseHub } from '../../src/routes/CaseHub'
 import { fr } from '../../src/textes/fr'
 
-const CONSENT = 'I agree that my VIN or registration number is sent to the vehicle-data providers to identify my vehicle'
+const CONSENT = fr.identification.consentement
 
 function renderHub() {
   render(

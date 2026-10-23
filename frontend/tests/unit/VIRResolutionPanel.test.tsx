@@ -57,3 +57,36 @@ describe('VIRResolutionPanel after VIR_TECHNICAL_FAILURE', () => {
     expect(screen.queryByText(/indisponible|insuffisantes/i)).toBeNull()
   })
 })
+
+// R1: HR-2 in its replacement wording; PI's variable `detail` only in the folded technical detail, never lost.
+describe('VIRResolutionPanel complement (R1)', () => {
+  it('shows HR-2 in the wording ratified by the owner', () => {
+    render(<VIRResolutionPanel result={{ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'UNRESOLVED' }} />)
+    expect(
+      screen.getByText(
+        "Cet écran ne précise pas l'origine du résultat (données réelles, données simulées ou aucune source consultée). Le détail disponible figure sur la page du dossier.",
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/les données consultées sont réelles ou simulées/)).toBeNull()
+  })
+
+  it('keeps PI’s technical detail, only in the folded « Détails techniques »', () => {
+    const detail = 'replay: returned existing linked state, no new registration performed'
+    const { container } = render(
+      <VIRResolutionPanel result={{ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'RESOLVED', detail }} />,
+    )
+    const folded = screen.getByTestId('detail-technique')
+    expect(folded.tagName).toBe('DETAILS')
+    expect(folded).not.toHaveAttribute('open')
+    expect(folded).toHaveTextContent(fr.vehicule.detailsTechniques)
+    expect(folded).toHaveTextContent(detail)
+    const main = container.cloneNode(true) as HTMLElement
+    main.querySelectorAll('details').forEach((d) => d.remove())
+    expect(main.textContent).not.toContain(detail)
+  })
+
+  it('shows no technical detail block when PI gives none', () => {
+    render(<VIRResolutionPanel result={{ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'RESOLVED' }} />)
+    expect(screen.queryByTestId('detail-technique')).toBeNull()
+  })
+})

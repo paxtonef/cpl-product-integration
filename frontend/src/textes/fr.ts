@@ -1,9 +1,12 @@
-// frontend/src/textes/fr.ts : textes français des corrections B-F (BF-01 à BF-15) uniquement.
+// frontend/src/textes/fr.ts : textes français des corrections B-F (BF-01 à BF-15) et du complément V1 (R1 à R4).
 // Chaque texte porte en commentaire son identifiant dans le référentiel des textes français V1.1 et son statut :
-// - « RATIFIÉ » : formulation ratifiée par le propriétaire le 23 octobre 2026 (fichier de ratification F) ;
+// - « RATIFIÉ » : formulation ratifiée par le propriétaire le 23 octobre 2026 (fichier de ratification F, ou
+//   complément de ratification V1 pour les décisions R1 à R4) ;
+// - « RATIFIÉ PROVISOIREMENT » : formulation retenue par le propriétaire à titre provisoire (R3) ;
 // - « PROVISOIRE — non ratifié » : texte du référentiel utilisé à titre technique provisoire (son statut dans le
 //   référentiel suit entre parenthèses) ;
-// - « HORS RÉFÉRENTIEL » : formulation descriptive écrite faute de texte du référentiel adapté, non ratifiée.
+// - « HORS RÉFÉRENTIEL » : formulation descriptive écrite faute de texte du référentiel adapté (HR-1 à HR-11 :
+//   ratifiées par R1 ; « HORS RÉFÉRENTIEL — PROVISOIRE — À VALIDER » : non ratifiée).
 // Libellés de PRÉSENTATION seulement : ils ne changent ni le sens, ni la provenance, ni l'autorité des codes.
 
 // CPL AssetIdentityResolution.resolution_status (CPL app/cpl/models/asset_identity_resolution.py:11), tel que PI
@@ -63,24 +66,32 @@ export const fr = {
     // Q-E07 — libellé RETENU PROVISOIREMENT par le propriétaire (23 octobre 2026) pour RESOLVED, tant que POST /cases
     // ne dit pas si les données consultées sont réelles ou simulées.
     resultatDisponible: "Résultat d'identification disponible",
-    // HORS RÉFÉRENTIEL — non ratifié : la réponse de POST /cases ne porte pas l'indicateur `simulated` (Q-E07).
+    // HR-2 — HORS RÉFÉRENTIEL — RATIFIÉ (R1, formulation de remplacement) : la réponse de POST /cases ne porte pas
+    // l'indicateur `simulated` (Q-E07), et aucune source n'a peut-être été consultée.
     resultatOrigineNonIndiquee:
-      "Ce résultat n'indique pas si les données consultées sont réelles ou simulées : le détail figure sur la page du dossier.",
-    // HORS RÉFÉRENTIEL — non ratifié : VIR_TECHNICAL_FAILURE regroupe toute erreur de VIR, sans cause certaine
-    // (E-05 affirmerait une indisponibilité, E-06 une identification insuffisante).
+      "Cet écran ne précise pas l'origine du résultat (données réelles, données simulées ou aucune source consultée). Le détail disponible figure sur la page du dossier.",
+    // HR-1 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : VIR_TECHNICAL_FAILURE regroupe toute erreur de VIR, sans cause
+    // certaine (E-05 affirmerait une indisponibilité, E-06 une identification insuffisante).
     echec: "L'identification du véhicule n'a pas abouti, et la cause ne peut pas être précisée ici. Aucun résultat d'identification n'a été enregistré.",
-    recommencer: 'Identifier à nouveau ce véhicule', // C-NAV identification.recommencer — PROVISOIRE — non ratifié (À VALIDER)
-    // HORS RÉFÉRENTIEL — non ratifié : POST /cases avec le même asset_id ouvre un nouveau dossier.
+    // C-NAV identification.recommencer — PROVISOIRE — non ratifié (À VALIDER) ; action nommée par R1 pour le dossier
+    // sans résultat, sans que cela ratifie le libellé ailleurs.
+    recommencer: 'Identifier à nouveau ce véhicule',
+    // HR-3 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : POST /cases avec le même asset_id ouvre un nouveau dossier.
     recommencerExplication:
       'Une nouvelle identification ouvre un nouveau dossier pour ce même véhicule. Ce dossier-ci reste consultable.',
-    // Q-E06 — HORS RÉFÉRENTIEL — PROVISOIRE — À VALIDER : choix d'un pays non couvert, puis issue explicite, sans
-    // aucune requête d'identification.
+    // HR-6, HR-7 (Q-E06) — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : choix d'un pays non couvert, puis issue explicite,
+    // sans aucune requête d'identification.
     paysAutre: 'Autre pays',
     paysNonCouvert:
       "L'identification du véhicule n'est proposée que pour un véhicule immatriculé en France. Aucune recherche n'a été lancée.",
+    // D-F04 — RATIFIÉ PROVISOIREMENT (R3) : case du consentement et sa précision. Statut provisoire ; ni validation
+    // juridique définitive, ni durée de conservation approuvée (VIR_RETENTION_DAYS, PI_CONSERVATION_*).
+    consentement:
+      "J'accepte que le numéro d'immatriculation ou le VIN que je saisis soit utilisé pour rechercher l'identité de mon véhicule. Cette recherche peut faire appel à des sources externes de données sur les véhicules.",
+    consentementPrecision: "Aucune recherche n'est lancée sans cet accord. Il est demandé à chaque nouvelle identification.",
   },
   validation: {
-    // HORS RÉFÉRENTIEL — non ratifié : contrainte de VIR (resolution.py:289-291) ; voir aussi l'aide I-11.
+    // HR-4 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : contrainte de VIR (resolution.py:289-291) ; voir aussi l'aide I-11.
     vinLongueur: 'Le VIN doit comporter 17 caractères.',
   },
   vehicule: {
@@ -92,13 +103,20 @@ export const fr = {
     // V-33 vehicule.ecarte — PROVISOIRE — non ratifié (PROPOSÉ)
     ecarte: (votre: string, verifiee: boolean, candidat: string) =>
       `votre valeur ${votre}${verifiee ? '' : ' (non vérifiée)'} ; valeur du véhicule écarté ${candidat}`,
-    // HORS RÉFÉRENTIEL — non ratifié : titre du détail repliable qui garde le score et les identifiants (D-F06, D-F10).
+    // HR-8 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : titre du détail repliable qui garde le score, les identifiants
+    // (D-F06, D-F10) et le message technique variable de PI (R1, correction 2).
     detailsTechniques: 'Détails techniques',
-    score: (score: string) => `Score de confiance : ${score}`, // HORS RÉFÉRENTIEL — non ratifié (D-F06)
-    // HORS RÉFÉRENTIEL — non ratifié : identifiants techniques des sources (B-06, D-F10), tels que VIR les donne.
+    // HR-9 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) (D-F06) ; score au format français (R1, correction 3 : nombreFr).
+    score: (score: string) => `Score de confiance : ${score}`,
+    // HR-10 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : identifiants techniques des sources (B-06, D-F10), tels que VIR les
+    // donne.
     identifiantsSources: (ids: string) => `Identifiants des sources : ${ids}`,
-    // HORS RÉFÉRENTIEL — non ratifié : source dont le résultat ne donne aucune méthode ; aucun nom n'est inventé.
+    // HR-11 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : source dont le résultat ne donne aucune méthode ; aucun nom n'est
+    // inventé.
     methodeNonIndiquee: 'méthode non indiquée',
+    // HR-12 — HORS RÉFÉRENTIEL — PROVISOIRE — À VALIDER (R1, correction 1) : dossier sans résultat d'identification
+    // (GET /cases/{id}/vir répond NOT_FOUND) ; remplace « This item could not be found. » sur la page du dossier.
+    aucunResultat: "Aucun résultat d'identification n'est disponible pour ce dossier.",
   },
   // Libellés de présentation de codes VIR : jamais un statut nouveau, jamais un code inconnu rendu rassurant.
   vir: {
@@ -109,7 +127,7 @@ export const fr = {
       AMBIGUOUS: 'Plusieurs véhicules possibles : une précision est nécessaire', // C-VIR ambiguous — PROVISOIRE — non ratifié (À VALIDER)
       UNRESOLVED: 'Informations insuffisantes pour identifier le véhicule', // C-VIR insufficient_data — PROVISOIRE — non ratifié (À VALIDER)
       CONTRADICTORY: 'Informations contradictoires entre les sources', // C-VIR contradictory — PROVISOIRE — non ratifié (À VALIDER)
-      // HORS RÉFÉRENTIEL — non ratifié : FAILED regroupe unsupported_country, provider_unavailable et
+      // HR-5 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : FAILED regroupe unsupported_country, provider_unavailable et
       // invalid_identifier ; aucune cause n'est choisie parmi les trois.
       FAILED: 'Identification non effectuée',
     } as Record<CplResolutionStatus, string>,
@@ -141,6 +159,28 @@ export const fr = {
       deduction: 'déduction',
       user_confirmation: 'confirmé par vous',
     } as Record<VirMethod, string>,
+    // R4 — traductions de présentation des textes anglais de VIR, par correspondance exacte avec la chaîne
+    // d'origine (L-2 à L-5, autorisées par le propriétaire). Une chaîne absente de ces tables reste affichée telle
+    // que VIR la donne : L-1 (« Exact factory configuration cannot be confirmed without VIN. ») n'est pas traduite
+    // (traduction non autorisée, anomalie connue de VIR) ; L-6 (unité « HP ») est conservée.
+    limites: {
+      // L-2 (VIR resolution.py:799-800)
+      'Identity is provisional pending additional verification.':
+        "L'identité reste provisoire tant qu'une vérification complémentaire n'a pas eu lieu.",
+      // L-3 (VIR resolution.py:801-802)
+      'Simulated adapter data: not a real vehicle record.':
+        "Données simulées : il ne s'agit pas de l'enregistrement d'un véhicule réel.",
+    } as Record<string, string>,
+    // L-4 : gravité d'une contradiction (VIR contradictions.py:149, models.py:153).
+    gravite: {
+      high: 'gravité élevée',
+      medium: 'gravité moyenne',
+      low: 'gravité faible',
+    } as Record<string, string>,
+    // L-5 : motif d'écart d'un candidat, affiché seulement quand VIR ne donne pas de reason_label (VIR models.py:382).
+    motifEcart: {
+      declared_value_mismatch: 'valeur différente de votre déclaration',
+    } as Record<string, string>,
   },
   voyants: {
     // W-02 voyants.explication (V1.1) — PROVISOIRE — non ratifié (À VALIDER) : ni photo, ni images proposées.
@@ -162,7 +202,14 @@ export const fr = {
 
 // Libellé d'une table fermée ; un code inconnu s'affiche brut, jamais remplacé par un statut rassurant.
 export function libelle(table: Record<string, string>, code: string): string {
-  return table[code] ?? code
+  // Own keys only: a text from VIR (a limitation) is never matched against an inherited property.
+  return Object.prototype.hasOwnProperty.call(table, code) ? table[code] : code
+}
+
+// R1 (correction 3) : un nombre au format français. Seul le séparateur décimal change (0.92 → 0,92) : la valeur
+// n'est ni arrondie ni modifiée.
+export function nombreFr(valeur: number): string {
+  return String(valeur).replace('.', ',')
 }
 
 export function libelleStatutCpl(code: string): string {

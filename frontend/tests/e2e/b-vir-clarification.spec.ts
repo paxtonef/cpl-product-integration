@@ -17,7 +17,6 @@ import { CONSENT_LABEL, ensureSignedIn } from './helpers'
 test('B. VIR clarification path: automatic routing, then clarify and continue', async ({ page }) => {
   await ensureSignedIn(page)
   await page.goto('/register')
-  await page.getByRole('button', { name: 'Register' }).click()
   await expect(page.getByRole('heading', { name: 'Vehicle identity' })).toBeVisible()
   await page.getByLabel("Registration number (if you don't have the VIN)").fill('AM-BIG-01')
   await page.getByLabel('Registration country').selectOption('FR')

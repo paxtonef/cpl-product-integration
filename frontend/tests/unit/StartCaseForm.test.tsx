@@ -3,13 +3,19 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const startCaseVIR = vi.fn()
-vi.mock('../../src/api/client', () => ({ apiClient: { startCaseVIR: (...args: unknown[]) => startCaseVIR(...args) } }))
+const registerVehicle = vi.fn()
+vi.mock('../../src/api/client', () => ({
+  apiClient: {
+    startCaseVIR: (...args: unknown[]) => startCaseVIR(...args),
+    registerVehicle: (...args: unknown[]) => registerVehicle(...args),
+  },
+}))
 
-import { networkError } from '../../src/api/errors'
-import { StartCaseForm } from '../../src/routes/Registration'
+import { ApiError, networkError } from '../../src/api/errors'
+import { Registration, StartCaseForm } from '../../src/routes/Registration'
 import { fr } from '../../src/textes/fr'
 
-const CONSENT = 'I agree that my VIN or registration number is sent to the vehicle-data providers to identify my vehicle'
+const CONSENT = fr.identification.consentement
 
 // VIR V1 requires the registration country chosen by the user, for a VIN as
 // for a plate, and never falls back to France. A plate or a VIN is sent only
@@ -243,5 +249,193 @@ describe('StartCaseForm country not covered', () => {
     renderForm()
     fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
     expect(await screen.findByRole('alert')).toHaveTextContent(fr.erreurReseau)
+  })
+})
+
+// R3 (D-F04): the consent texts retained provisionally by the owner, never pre-ticked, asked at each identification.
+describe('StartCaseForm consent texts (R3)', () => {
+  beforeEach(() => {
+    startCaseVIR.mockReset()
+    registerVehicle.mockReset()
+  })
+
+  it('shows the provisional consent and its precision, and no longer the former English texts', () => {
+    renderForm()
+    expect(screen.getByLabelText(fr.identification.consentement)).not.toBeChecked()
+    expect(screen.getByText(fr.identification.consentementPrecision)).toBeInTheDocument()
+    expect(screen.queryByText(/vehicle-data providers|Nothing is looked up/)).toBeNull()
+    // No retention period nor any guarantee is promised.
+    expect(`${fr.identification.consentement} ${fr.identification.consentementPrecision}`).not.toMatch(
+      /jour|durée|conserv|supprim|confidenti/i)
+  })
+})
+
+// D-F03 (option B, path A only): one screen; the vehicle is added only after the local checks and the consent, then
+// identified; its asset_id is kept and reused, never added twice.
+describe('Registration: vehicle added and identified on one submission (D-F03)', () => {
+  let calls: string[]
+
+  function renderRegistration() {
+    render(
+      <MemoryRouter>
+        <Registration />
+      </MemoryRouter>,
+    )
+  }
+
+  beforeEach(() => {
+    calls = []
+    registerVehicle.mockReset()
+    startCaseVIR.mockReset()
+    registerVehicle.mockImplementation(async () => {
+      calls.push('POST /vehicles')
+      return { outcome: 'SUCCESS', contact_id: 'contact-9', asset_id: 'asset-9' }
+    })
+    startCaseVIR.mockImplementation(async () => {
+      calls.push('POST /cases')
+      return { outcome: 'SUCCESS', case_id: 'case-9', asset_id: 'asset-9', vir_resolution_status: 'UNRESOLVED' }
+    })
+  })
+
+  it('shows a single screen, without the former registration step', () => {
+    renderRegistration()
+    expect(screen.getByRole('form', { name: 'Vehicle identity' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Register' })).toBeNull()
+    expect(screen.queryByText('Register your vehicle')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['no identifier', {}],
+    ['a VIN of the wrong length', { vin: 'VF3' }],
+  ])('makes no call with %s', async (_label, input) => {
+    renderRegistration()
+    fillAndSubmit(input)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(registerVehicle).not.toHaveBeenCalled()
+    expect(startCaseVIR).not.toHaveBeenCalled()
+  })
+
+  it('makes no call without a country', async () => {
+    renderRegistration()
+    fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
+    fireEvent.click(screen.getByLabelText(CONSENT))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/registration country/i)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(calls).toEqual([])
+  })
+
+  it('makes no call without the consent', async () => {
+    renderRegistration()
+    fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
+    fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/consent/i)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(calls).toEqual([])
+  })
+
+  it('makes no call at all for another country', async () => {
+    renderRegistration()
+    fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
+    fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'OTHER' } })
+    expect(screen.getByRole('status')).toHaveTextContent(fr.identification.paysNonCouvert)
+    fireEvent.submit(screen.getByRole('form', { name: 'Vehicle identity' }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(calls).toEqual([])
+  })
+
+  it('adds the vehicle, then identifies it with the asset_id received; no plate nor VIN in the first call', async () => {
+    renderRegistration()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    await screen.findByText('Résultat : Informations insuffisantes pour identifier le véhicule')
+    expect(calls).toEqual(['POST /vehicles', 'POST /cases'])
+    const vehicleBody = registerVehicle.mock.calls[0][0]
+    expect(JSON.stringify(vehicleBody)).not.toContain('VF3')
+    expect(vehicleBody.existing_contact_id).toBeUndefined()
+    expect(startCaseVIR.mock.calls[0][0]).toMatchObject({
+      contact_id: 'contact-9', asset_id: 'asset-9', vin: 'VF3XXXXXXXXXXXXXX', registration_country_code: 'FR',
+      consent: { external_lookup_allowed: true },
+    })
+  })
+
+  it('after POST /cases fails, retries with the same vehicle and the same keys, without adding it again', async () => {
+    startCaseVIR.mockImplementationOnce(async () => {
+      calls.push('POST /cases')
+      throw networkError()
+    })
+    renderRegistration()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(fr.erreurReseau)
+    // The form, its identifiers and the consent are kept for the new attempt.
+    expect(screen.getByLabelText('VIN', { exact: true })).toHaveValue('VF3XXXXXXXXXXXXXX')
+    expect(screen.getByLabelText(CONSENT)).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByText('Résultat : Informations insuffisantes pour identifier le véhicule')
+    expect(calls).toEqual(['POST /vehicles', 'POST /cases', 'POST /cases'])
+    const [first, second] = startCaseVIR.mock.calls.map((c) => c[0])
+    expect(second.asset_id).toBe('asset-9')
+    // Same request: PI replays what it may already have created; no other case is opened.
+    expect(second.case_idempotency_key).toBe(first.case_idempotency_key)
+    expect(second.request_id).toBe(first.request_id)
+  })
+
+  it('after POST /cases fails, a changed request gets new keys, still for the same vehicle', async () => {
+    startCaseVIR.mockImplementationOnce(async () => {
+      calls.push('POST /cases')
+      throw new ApiError('UNEXPECTED', 'x', 500)
+    })
+    renderRegistration()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3YYYYYYYYYYYYYY' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByText('Résultat : Informations insuffisantes pour identifier le véhicule')
+    expect(registerVehicle).toHaveBeenCalledTimes(1)
+    const [first, second] = startCaseVIR.mock.calls.map((c) => c[0])
+    expect(second.asset_id).toBe('asset-9')
+    expect(second.case_idempotency_key).not.toBe(first.case_idempotency_key)
+  })
+
+  it('after POST /vehicles fails, retries it with the same idempotency keys', async () => {
+    registerVehicle.mockImplementationOnce(async () => {
+      calls.push('POST /vehicles')
+      throw networkError()
+    })
+    renderRegistration()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(fr.erreurReseau)
+    expect(startCaseVIR).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByText('Résultat : Informations insuffisantes pour identifier le véhicule')
+    expect(calls).toEqual(['POST /vehicles', 'POST /vehicles', 'POST /cases'])
+    expect(registerVehicle.mock.calls[1][0]).toEqual(registerVehicle.mock.calls[0][0])
+  })
+
+  it('after VIR_TECHNICAL_FAILURE, identifies the same vehicle again with new keys, without adding it again', async () => {
+    startCaseVIR.mockImplementationOnce(async () => {
+      calls.push('POST /cases')
+      return { outcome: 'VIR_TECHNICAL_FAILURE', case_id: 'case-failed', asset_id: 'asset-9' }
+    })
+    renderRegistration()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    await screen.findByText(fr.identification.echec)
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.recommencer }))
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    await screen.findByText('Résultat : Informations insuffisantes pour identifier le véhicule')
+    expect(calls).toEqual(['POST /vehicles', 'POST /cases', 'POST /cases'])
+    const [first, second] = startCaseVIR.mock.calls.map((c) => c[0])
+    expect(second.asset_id).toBe('asset-9')
+    expect(second.case_idempotency_key).not.toBe(first.case_idempotency_key)
+  })
+
+  it('never adds a vehicle for the vehicle of an existing case', async () => {
+    renderForm()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    await waitFor(() => expect(startCaseVIR).toHaveBeenCalledTimes(1))
+    expect(registerVehicle).not.toHaveBeenCalled()
+    expect(startCaseVIR.mock.calls[0][0]).toMatchObject({ contact_id: 'contact-1', asset_id: 'asset-1' })
   })
 })

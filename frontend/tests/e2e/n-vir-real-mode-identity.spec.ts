@@ -25,7 +25,6 @@ test('N. consent, result with provenance, confirmation, correction, withdrawal, 
   const vin = realModeVin()
   await ensureSignedIn(page, 'A')
   await page.goto('/register')
-  await page.getByRole('button', { name: 'Register' }).click()
   await page.getByLabel('VIN', { exact: true }).fill(vin)
   await page.getByLabel('Registration country').selectOption('FR')
 
@@ -90,7 +89,6 @@ test('N. a plate shows the providers’ descriptive information apart from the i
   if (!plate) throw new Error('E2E_REAL_MODE_PLATE is not set (run against the real-mode assembly)')
   await ensureSignedIn(page, 'A')
   await page.goto('/register')
-  await page.getByRole('button', { name: 'Register' }).click()
   await page.getByLabel("Registration number (if you don't have the VIN)").fill(plate)
   await page.getByLabel('Registration country').selectOption('FR')
   await page.getByLabel(CONSENT_LABEL).check()

@@ -1,6 +1,6 @@
 import { type Page, type Request, expect, test } from '@playwright/test'
 import { CONSENT_LABEL, ensureSignedIn, registerAndResolveVehicle, signIn } from './helpers'
-import { fr } from '../../src/textes/fr'
+import { fr, nombreFr } from '../../src/textes/fr'
 
 // S. Finalisation B-F (BF-06 to BF-15) against the real assembly (PI, VIR in simulated mode, PGDR; fictitious
 // values only). The notice fingerprint (BF-11) needs a kept result, hence the fake sorting transport: it is
@@ -27,6 +27,7 @@ test('S1. titles, cases by date, no raw status, confidence level, methods first,
   const view = await (await page.request.get(`/api/cases/${caseId}/vir`)).json()
   const shown = await details.innerText()
   expect(shown).not.toContain(String(view.confidence.score))
+  expect(shown).not.toContain(nombreFr(view.confidence.score))
   expect(shown).not.toMatch(/provider-|driver_confirmation/)
   const row = details.getByRole('table', { name: 'Identified characteristics' }).getByRole('row', { name: /^Manufacturer/ })
   // A method label of C-METH (a VIN is read by the VIN decoder), never a source identifier.
@@ -39,7 +40,7 @@ test('S1. titles, cases by date, no raw status, confidence level, methods first,
   await ids.getByText(fr.vehicule.detailsTechniques).click()
   expect(await row.innerText()).toContain('Identifiants des sources')
   await page.getByTestId('vir-score-details').getByText(fr.vehicule.detailsTechniques).click()
-  await expect(page.getByText(fr.vehicule.score(String(view.confidence.score)))).toBeVisible()
+  await expect(page.getByText(fr.vehicule.score(nombreFr(view.confidence.score)))).toBeVisible()
 
   // Warning lights: « Vérifier un voyant », nothing about a photo or proposed images.
   const lights = page.getByRole('region', { name: 'Warning lights' })
@@ -62,7 +63,6 @@ test('S1. titles, cases by date, no raw status, confidence level, methods first,
 test('S2. BF-15: the screen after the identification never says « Véhicule identifié »', async ({ page }) => {
   await ensureSignedIn(page, 'A')
   await page.goto('/register')
-  await page.getByRole('button', { name: 'Register' }).click()
   await page.getByLabel('VIN', { exact: true }).fill(VIN)
   await page.getByLabel('Registration country').selectOption('FR')
   await page.getByLabel(CONSENT_LABEL).check()
@@ -81,7 +81,6 @@ test('S3. BF-14: a country not covered gets its own message and no identificatio
   const posts = casePosts(page)
   await ensureSignedIn(page, 'A')
   await page.goto('/register')
-  await page.getByRole('button', { name: 'Register' }).click()
   await page.getByLabel('VIN', { exact: true }).fill(VIN)
   await expect(page.getByLabel('Registration country')).toHaveValue('')
   await page.getByLabel('Registration country').selectOption({ label: fr.identification.paysAutre })

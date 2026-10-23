@@ -20,7 +20,6 @@ function casePosts(page: Page): Request[] {
 async function openStartForm(page: Page) {
   await ensureSignedIn(page, 'A')
   await page.goto('/register')
-  await page.getByRole('button', { name: 'Register' }).click()
   await expect(page.getByRole('heading', { name: 'Vehicle identity' })).toBeVisible()
 }
 

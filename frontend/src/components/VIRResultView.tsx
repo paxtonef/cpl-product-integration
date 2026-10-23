@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiClient } from '../api/client'
-import { ApiError } from '../api/errors'
+import { ApiError, ApiErrorCategory } from '../api/errors'
 import type { VIRConfirmable, VIRResolutionView } from '../api/types'
 import { ErrorBanner } from './ErrorBanner'
-import { fr, libelle } from '../textes/fr'
+import { fr, libelle, nombreFr } from '../textes/fr'
 
 // The case's VIR result as PI-05 serves it (GET /cases/{id}/vir): VIR's own
 // statuses, sources and values, shown as given. Nothing is computed here:
@@ -217,6 +217,15 @@ export function VIRResultView({ caseId, onChanged }: { caseId: string; onChanged
     load()
   }, [load])
 
+  // A case without any VIR result (a failed identification leaves one) stays readable: it says so, in French, and the
+  // case page offers to identify its vehicle again (R1).
+  if (error?.category === ApiErrorCategory.NOT_FOUND) {
+    return (
+      <section aria-label="Vehicle identity details">
+        <p role="status">{fr.vehicule.aucunResultat}</p>
+      </section>
+    )
+  }
   if (error) return <ErrorBanner error={error} />
   if (!view) {
     return (
@@ -245,7 +254,7 @@ export function VIRResultView({ caseId, onChanged }: { caseId: string; onChanged
       </p>
       <details data-testid="vir-score-details">
         <summary>{fr.vehicule.detailsTechniques}</summary>
-        {fr.vehicule.score(String(view.confidence.score))}
+        {fr.vehicule.score(nombreFr(view.confidence.score))}
       </details>
       {view.registration_country && <p>Registration country: {view.registration_country}</p>}
       {view.simulated && (
@@ -319,7 +328,7 @@ export function VIRResultView({ caseId, onChanged }: { caseId: string; onChanged
           <ul>
             {view.contradictions.map((c) => (
               <li key={c.field_path}>
-                {fieldLabel(c.field_path)} ({c.severity}):{' '}
+                {fieldLabel(c.field_path)} ({libelle(fr.vir.gravite, c.severity)}):{' '}
                 {c.values.map((v) => `${show(v.value)} (${provenance([v.source_id], methodOf)})`).join(' / ')}
                 <SourceIds ids={c.values.map((v) => v.source_id)} />
               </li>
@@ -348,7 +357,7 @@ export function VIRResultView({ caseId, onChanged }: { caseId: string; onChanged
           <ul>
             {view.excluded_candidates.map((x, index) => (
               <li key={`${x.field_path}-${index}`}>
-                {x.reason_label || x.reason}: {fieldLabel(x.field_path)} —{' '}
+                {x.reason_label || libelle(fr.vir.motifEcart, x.reason)}: {fieldLabel(x.field_path)} —{' '}
                 {fr.vehicule.ecarte(show(x.declared_value), x.declaration_verified, show(x.candidate_value))} (
                 {provenance(x.source_ids, methodOf)})
                 <SourceIds ids={x.source_ids} />
@@ -380,8 +389,9 @@ export function VIRResultView({ caseId, onChanged }: { caseId: string; onChanged
         <section aria-label="Limitations">
           <h3>Limitations</h3>
           <ul>
+            {/* L-2 and L-3 translated by exact match (R4); any other limitation, L-1 included, as VIR gives it. */}
             {view.limitations.map((l) => (
-              <li key={l}>{l}</li>
+              <li key={l}>{libelle(fr.vir.limites, l)}</li>
             ))}
           </ul>
         </section>

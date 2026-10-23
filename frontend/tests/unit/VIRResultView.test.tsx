@@ -142,7 +142,7 @@ describe('VIRResultView', () => {
     expect(mainText(section)).not.toContain('0.74')
     expect(mainText(section)).not.toContain('provisionally_resolved')
     const details = screen.getByTestId('vir-score-details')
-    expect(details).toHaveTextContent('Score de confiance : 0.74')
+    expect(details).toHaveTextContent('Score de confiance : 0,74')
     expect(within(details).getByText(fr.vehicule.detailsTechniques)).toBeVisible()
     expect(details).not.toHaveAttribute('open')
   })
@@ -190,5 +190,96 @@ describe('VIRResultView', () => {
     render(<VIRResultView caseId="case-1" />)
     const row = within(await screen.findByRole('table', { name: 'Identified characteristics' })).getByRole('row', { name: /manufacturer/i })
     expect(mainText(row)).toContain('fournisseur, simulé')
+  })
+
+  // R1: a case without any VIR result stays readable, in French; any other error keeps its own message.
+  it('says, in French, that no identification result is available when PI has none for the case', async () => {
+    vi.mocked(apiClient.getCaseVIR).mockRejectedValue(new ApiError('NOT_FOUND', 'no VIR resolution found for case', 404))
+    render(<VIRResultView caseId="case-1" />)
+    expect(await screen.findByText(fr.vehicule.aucunResultat)).toHaveAttribute('role', 'status')
+    expect(screen.queryByText('This item could not be found.')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the other errors as they were (result no longer kept)', async () => {
+    vi.mocked(apiClient.getCaseVIR).mockRejectedValue(new ApiError('VIR_RESULT_NOT_KEPT', 'x', 410))
+    render(<VIRResultView caseId="case-1" />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no longer kept/)
+    expect(screen.queryByText(fr.vehicule.aucunResultat)).toBeNull()
+  })
+
+  // R1: French decimal separator, the value neither rounded nor changed, and never in the main view.
+  it.each([
+    [0.92, '0,92'],
+    [0.123456789, '0,123456789'],
+    [1, '1'],
+    [0, '0'],
+  ])('shows the score %s as « %s », only in the folded detail', async (score, shown) => {
+    vi.mocked(apiClient.getCaseVIR).mockResolvedValue(view({ confidence: { score, level: 'high' } }))
+    render(<VIRResultView caseId="case-1" />)
+    const section = await screen.findByRole('region', { name: 'Vehicle identity details' })
+    expect(screen.getByTestId('vir-score-details')).toHaveTextContent(`Score de confiance : ${shown}`)
+    expect(mainText(section)).not.toContain('Score de confiance')
+    if (!Number.isInteger(score)) expect(mainText(section)).not.toContain(shown)
+  })
+
+  // R4: L-2 to L-5 translated by exact match; L-1 kept as VIR gives it; L-6 (HP) kept; anything else unchanged.
+  it('translates L-2 and L-3 by exact match, and keeps L-1 and any other limitation as given', async () => {
+    const L1 = 'Exact factory configuration cannot be confirmed without VIN.'
+    vi.mocked(apiClient.getCaseVIR).mockResolvedValue(view({
+      limitations: [
+        'Identity is provisional pending additional verification.',
+        'Simulated adapter data: not a real vehicle record.',
+        L1,
+        'Identity is provisional pending additional verification',
+        'Résultat fictif.',
+      ],
+    }))
+    render(<VIRResultView caseId="case-1" />)
+    const items = within(await screen.findByRole('region', { name: 'Limitations' })).getAllByRole('listitem')
+    expect(items.map((li) => li.textContent)).toEqual([
+      "L'identité reste provisoire tant qu'une vérification complémentaire n'a pas eu lieu.",
+      "Données simulées : il ne s'agit pas de l'enregistrement d'un véhicule réel.",
+      L1,
+      // No exact match (final full stop missing): shown as given.
+      'Identity is provisional pending additional verification',
+      'Résultat fictif.',
+    ])
+  })
+
+  it.each([
+    ['high', 'gravité élevée'],
+    ['medium', 'gravité moyenne'],
+    ['low', 'gravité faible'],
+    ['critical', 'critical'],
+  ])('shows the contradiction severity %s as « %s » (L-4)', async (severity, shown) => {
+    vi.mocked(apiClient.getCaseVIR).mockResolvedValue(view({
+      contradictions: [{ field_path: 'model_year', severity, values: [{ source_id: 'provider-vincario-vin', value: 2019 }] }],
+    }))
+    render(<VIRResultView caseId="case-1" />)
+    expect(await screen.findByRole('region', { name: 'Contradictions' })).toHaveTextContent(`Model year (${shown}):`)
+  })
+
+  it('translates the reason code only when VIR gives no French reason (L-5)', async () => {
+    const excluded = view().excluded_candidates[0]
+    vi.mocked(apiClient.getCaseVIR).mockResolvedValue(view({
+      excluded_candidates: [
+        { ...excluded, reason_label: '' },
+        { ...excluded, field_path: 'model_year', reason: 'other_code', reason_label: '' },
+      ],
+    }))
+    render(<VIRResultView caseId="case-1" />)
+    const region = await screen.findByRole('region', { name: 'Candidates set aside' })
+    expect(region).toHaveTextContent('valeur différente de votre déclaration: Power (kW)')
+    expect(region).not.toHaveTextContent('declared_value_mismatch')
+    expect(region).toHaveTextContent('other_code: Model year')
+  })
+
+  it('keeps the unit HP as the provider gives it (L-6)', async () => {
+    vi.mocked(apiClient.getCaseVIR).mockResolvedValue(view({
+      descriptive_info: [{ source_id: 'provider-fr-regcheck', provider_field: 'puissance', label: 'Puissance annoncée par le fournisseur (HP)', value: '90', unit: 'HP', simulated: false }],
+    }))
+    render(<VIRResultView caseId="case-1" />)
+    expect(await screen.findByRole('region', { name: 'Information supplied by the providers' })).toHaveTextContent('90 HP')
   })
 })
