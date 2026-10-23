@@ -54,6 +54,7 @@ opaquely (REQ-B6-016/069, unchanged since B6).
 """
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Optional
@@ -71,7 +72,10 @@ from app.cpl.models.runner_artifact_schema_definition import RunnerArtifactSchem
 from app.db.engine import session_scope
 
 from product_integration.vir.client import VIRClient
-from product_integration.vir.errors import VIRClientError
+from product_integration.vir.errors import (
+    VIRClientError, VIRInvalidResponseError, VIRResolutionNotFoundError, VIRTechnicalFailureError, VIRTimeoutError,
+    VIRTransportError,
+)
 from product_integration.vir.schemas import VehicleIdentityRequest, VehicleIdentityResolution
 from product_integration.vir.status_mapping import map_vir_status_to_cpl
 from product_integration.vehicle_detail_writer import write_vehicle_detail
@@ -285,7 +289,7 @@ async def register_vir_execution(
     try:
         vir_resolution: VehicleIdentityResolution = await vir_client.resolve(vir_request)
     except VIRClientError as exc:
-        return _mark_failed(execution_id, detail=f"VIR technical failure: {exc}", authority=authority)
+        return _mark_failed(execution_id, detail=vir_failure_detail(exc), authority=authority)
 
     return _persist_vir_resolution(
         execution_id=execution_id, asset_id=asset_id, vir_resolution=vir_resolution,
@@ -396,6 +400,33 @@ def _existing_registration_result(execution_id: UUID) -> VIRRegistrationResult:
             cpl_resolution_status=resolution.resolution_status if resolution is not None else None,
             detail="replay: returned existing linked state, no new registration performed",
         )
+
+
+_VIR_ERROR_CODE = re.compile(r"VIR-ERR-[0-9]{3}")
+_VIR_FAILURE_TEXTS: tuple[tuple[type[VIRClientError], str], ...] = (
+    (VIRTransportError, "VIR could not be reached."),
+    (VIRTimeoutError, "VIR did not answer in time."),
+    (VIRResolutionNotFoundError, "VIR resolution not found."),
+    (VIRInvalidResponseError, "VIR returned an invalid response."),
+)
+
+
+def vir_failure_detail(exc: VIRClientError) -> str:
+    """The `detail` returned to the driver after a VIR technical failure
+    (frontend V1 closure, A4). Fixed texts chosen by the exception class
+    only: never str(exc) nor repr(exc), which may carry httpx's transport
+    message (a host or URL, depending on TLS or proxy configuration). The
+    one value carried over is VIR's own error code, and only when it
+    matches exactly ^VIR-ERR-[0-9]{3}$; anything else gets a fixed text."""
+    if isinstance(exc, VIRTechnicalFailureError):
+        code = exc.error_code
+        if isinstance(code, str) and _VIR_ERROR_CODE.fullmatch(code):
+            return f"VIR technical failure: VIR returned error {code}."
+        return "VIR technical failure: VIR returned an error."
+    for cls, text in _VIR_FAILURE_TEXTS:
+        if isinstance(exc, cls):
+            return f"VIR technical failure: {text}"
+    return "VIR technical failure."
 
 
 def _mark_failed(
