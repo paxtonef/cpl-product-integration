@@ -84,7 +84,9 @@ describe('StartCaseForm consent to the external lookup', () => {
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
     fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
     fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/consent/i)
+    // A3 (I-08): the French message, no longer the former English one.
+    expect(screen.getByRole('alert')).toHaveTextContent(fr.validation.consentementManquant)
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/consent is needed/i)
     expect(startCaseVIR).not.toHaveBeenCalled()
   })
 
@@ -366,7 +368,7 @@ describe('Registration: vehicle added and identified on one submission (D-F03)',
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
     fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
     fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/consent/i)
+    expect(screen.getByRole('alert')).toHaveTextContent(fr.validation.consentementManquant)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(calls).toEqual([])
   })

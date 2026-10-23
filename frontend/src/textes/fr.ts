@@ -73,8 +73,8 @@ export const fr = {
     // HR-1 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : VIR_TECHNICAL_FAILURE regroupe toute erreur de VIR, sans cause
     // certaine (E-05 affirmerait une indisponibilité, E-06 une identification insuffisante).
     echec: "L'identification du véhicule n'a pas abouti, et la cause ne peut pas être précisée ici. Aucun résultat d'identification n'a été enregistré.",
-    // C-NAV identification.recommencer — PROVISOIRE — non ratifié (À VALIDER) ; action nommée par R1 pour le dossier
-    // sans résultat, sans que cela ratifie le libellé ailleurs.
+    // C-NAV identification.recommencer — RATIFIÉ (R1, confirmé par l'addendum A5 du 23 octobre 2026) pour l'action
+    // « Identifier à nouveau ce véhicule ».
     recommencer: 'Identifier à nouveau ce véhicule',
     // HR-3 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : POST /cases avec le même asset_id ouvre un nouveau dossier.
     recommencerExplication:
@@ -97,6 +97,9 @@ export const fr = {
   validation: {
     // HR-4 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : contrainte de VIR (resolution.py:289-291) ; voir aussi l'aide I-11.
     vinLongueur: 'Le VIN doit comporter 17 caractères.',
+    // I-08 validation.consentementManquant, doublon E-14 (CONSENT_REQUIRED) — PROVISOIRE sur le plan rédactionnel
+    // (A3, décision du propriétaire du 23 octobre 2026) ; sans validation juridique.
+    consentementManquant: 'Votre accord est nécessaire avant toute recherche à partir du numéro d’immatriculation ou du VIN.',
   },
   vehicule: {
     // V-13 vehicule.resume — PROVISOIRE — non ratifié (À VALIDER) ; sans le score numérique (D-F06).
@@ -118,8 +121,9 @@ export const fr = {
     // HR-11 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : source dont le résultat ne donne aucune méthode ; aucun nom n'est
     // inventé.
     methodeNonIndiquee: 'méthode non indiquée',
-    // HR-12 — HORS RÉFÉRENTIEL — PROVISOIRE — À VALIDER (R1, correction 1) : dossier sans résultat d'identification
-    // (GET /cases/{id}/vir répond NOT_FOUND) ; remplace « This item could not be found. » sur la page du dossier.
+    // HR-12 — HORS RÉFÉRENTIEL — RATIFIÉ (addendum A2, sans changement de texte) (R1, correction 1) : dossier sans
+    // résultat d'identification (GET /cases/{id}/vir répond NOT_FOUND) ; remplace « This item could not be found. »
+    // sur la page du dossier.
     aucunResultat: "Aucun résultat d'identification n'est disponible pour ce dossier.",
   },
   // Libellés de présentation de codes VIR : jamais un statut nouveau, jamais un code inconnu rendu rassurant.

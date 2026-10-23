@@ -69,7 +69,7 @@ export function StartCaseForm({ contactId, assetId }: { contactId?: string; asse
       return
     }
     if (!consent) {
-      setError(new ApiError('VALIDATION', 'Your consent is needed before your VIN or registration number is looked up.', 422))
+      setError(new ApiError('VALIDATION', fr.validation.consentementManquant, 422))
       return
     }
     setStatus('submitting')

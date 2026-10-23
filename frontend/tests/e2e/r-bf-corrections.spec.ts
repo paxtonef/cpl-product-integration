@@ -64,12 +64,21 @@ test('R2. after a real VIR failure: detail only folded, no continuation, a new i
   const failure = await (await failed).json()
   expect(failure.outcome).toBe('VIR_TECHNICAL_FAILURE')
   expect(failure.detail).toBeTruthy()
+  // A4: neither the identifier sent nor an address of the service in what the driver can unfold.
+  expect(failure.detail).not.toContain(VIN.slice(0, 16))
+  expect(failure.detail).not.toMatch(/https?:|\/v1\/|127\.0\.0\.1|localhost/)
 
   await expect(page.getByText(fr.identification.echec)).toBeVisible()
   // A4 (amends BF-02): PI's detail, as given, only in the folded « Détails techniques ».
   const folded = page.getByTestId('detail-technique')
   await expect(folded).not.toHaveAttribute('open')
-  await expect(page.getByText(failure.detail)).toBeHidden()
+  // The value is a text node of the <details> itself (its summary stays visible): read the page without it.
+  const outsideFolded = await page.locator('main').first().evaluate((element) => {
+    const copy = element.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('details').forEach((d) => d.remove())
+    return copy.textContent ?? ''
+  })
+  expect(outsideFolded).not.toContain(failure.detail)
   await folded.getByText(fr.vehicule.detailsTechniques).click()
   await expect(folded).toContainText(failure.detail)
   await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0)

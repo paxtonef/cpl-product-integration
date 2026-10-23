@@ -18,7 +18,7 @@ const CATEGORY_MESSAGE: Record<string, string> = {
   [ApiErrorCategory.CSRF_REJECTED]: 'Your session needs to be refreshed. Please reload the page.',
   [ApiErrorCategory.PASSWORD_CHANGE_REFUSED]:
     'The current password is incorrect, or there were too many attempts. Please try again later.',
-  [ApiErrorCategory.CONSENT_REQUIRED]: 'Your consent is needed before your VIN or registration number is looked up.',
+  [ApiErrorCategory.CONSENT_REQUIRED]: fr.validation.consentementManquant,
   [ApiErrorCategory.INVALID_REQUEST]: 'This request is not valid. Please check what you entered.',
   [ApiErrorCategory.CLARIFICATION_REFUSED]: 'Please answer only the questions shown for your vehicle.',
   [ApiErrorCategory.VIR_INPUT_REFUSED]: 'This value was not accepted for this field.',

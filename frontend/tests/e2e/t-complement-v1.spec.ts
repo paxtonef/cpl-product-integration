@@ -57,7 +57,7 @@ test('T1. one screen: no call before the local checks and the consent; POST /veh
   await expect(page.getByRole('alert')).toContainText(/registration country/i)
   await page.getByLabel('Registration country').selectOption('FR')
   await page.getByRole('button', { name: "Lancer l'identification" }).click()
-  await expect(page.getByRole('alert')).toContainText(/consent/i)
+  await expect(page.getByRole('alert')).toContainText('Votre accord est nécessaire')
 
   // Another country: its own message, nothing sent either.
   await page.getByLabel('Registration country').selectOption({ label: fr.identification.paysAutre })

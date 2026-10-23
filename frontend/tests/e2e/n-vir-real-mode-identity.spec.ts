@@ -32,7 +32,7 @@ test('N. consent, result with provenance, confirmation, correction, withdrawal, 
   const before = lookups().length
   await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('alert')).toHaveText(
-    'Your consent is needed before your VIN or registration number is looked up.',
+    'Votre accord est nécessaire avant toute recherche à partir du numéro d’immatriculation ou du VIN.',
   )
   expect(lookups().length).toBe(before)
   await page.getByLabel(CONSENT_LABEL).check()
