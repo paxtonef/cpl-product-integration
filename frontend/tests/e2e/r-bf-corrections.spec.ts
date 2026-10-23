@@ -40,12 +40,12 @@ test('R1. a VIN of the wrong length is refused before any call', async ({ page }
   const posts = casePosts(page)
   await openStartForm(page)
   await fillForm(page, { vin: 'VF3XXXXXXXXXXXXX' })
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('alert')).toHaveText(fr.validation.vinLongueur)
   expect(posts).toHaveLength(0)
 })
 
-test('R2. after a real VIR failure: no detail, no continuation, a new identification of the same vehicle', async ({ page }) => {
+test('R2. after a real VIR failure: detail only folded, no continuation, a new identification of the same vehicle', async ({ page }) => {
   const posts = casePosts(page)
   await openStartForm(page)
   let rewritten = false
@@ -60,13 +60,18 @@ test('R2. after a real VIR failure: no detail, no continuation, a new identifica
   })
   await fillForm(page, { vin: VIN })
   const failed = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/cases$/.test(r.url()))
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   const failure = await (await failed).json()
   expect(failure.outcome).toBe('VIR_TECHNICAL_FAILURE')
   expect(failure.detail).toBeTruthy()
 
   await expect(page.getByText(fr.identification.echec)).toBeVisible()
-  await expect(page.getByText(failure.detail)).toHaveCount(0)
+  // A4 (amends BF-02): PI's detail, as given, only in the folded « Détails techniques ».
+  const folded = page.getByTestId('detail-technique')
+  await expect(folded).not.toHaveAttribute('open')
+  await expect(page.getByText(failure.detail)).toBeHidden()
+  await folded.getByText(fr.vehicule.detailsTechniques).click()
+  await expect(folded).toContainText(failure.detail)
   await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: fr.commun.retourDossiers })).toBeVisible()
   // The case page of the failed case has no VIR result to show (what "Continue" used to lead to).
@@ -77,7 +82,7 @@ test('R2. after a real VIR failure: no detail, no continuation, a new identifica
   await expect(page.getByLabel('VIN', { exact: true })).toHaveValue('')
   await expect(page.getByLabel(CONSENT_LABEL)).not.toBeChecked()
   await fillForm(page, { plate: PLATE })
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByText(/^Résultat : /)).toBeVisible()
   expect(posts).toHaveLength(2)
   expect(posts[1].postDataJSON().asset_id).toBe(posts[0].postDataJSON().asset_id)
@@ -97,7 +102,7 @@ test('R3. from the case page: a new identification of the same vehicle, its resu
   await expect(page.getByText(fr.identification.recommencerExplication)).toBeVisible()
   await fillForm(page, { plate: PLATE })
   const answered = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/cases$/.test(r.url()))
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   const result = await (await answered).json()
   expect(posts).toHaveLength(1)
   expect(posts[0].postDataJSON().asset_id).toBe(original.asset_id)

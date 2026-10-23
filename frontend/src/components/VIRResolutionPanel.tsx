@@ -23,6 +23,13 @@ export function VIRResolutionPanel({ result }: { result: CaseVIRResponse }) {
       <div>
         <h2>Vehicle identity resolution</h2>
         <p role="status">{fr.identification.echec}</p>
+        {/* PI's detail, as given (A4, amending BF-02): folded, neither translated nor commented, absent when empty. */}
+        {result.detail && (
+          <details data-testid="detail-technique">
+            <summary>{fr.vehicule.detailsTechniques}</summary>
+            {result.detail}
+          </details>
+        )}
       </div>
     )
   }

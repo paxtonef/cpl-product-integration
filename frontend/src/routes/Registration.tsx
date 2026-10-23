@@ -219,9 +219,9 @@ export function StartCaseForm({ contactId, assetId }: { contactId?: string; asse
             <label htmlFor="externalLookupConsent">{fr.identification.consentement}</label>
             <p>{fr.identification.consentementPrecision}</p>
           </div>
-          {/* The existing label, kept as is: the single button's final label is not decided (D-F03). */}
+          {/* The single button of path A (D-F03): its label is ratified provisionally (A1). */}
           <button type="submit" disabled={status === 'submitting'}>
-            {status === 'submitting' ? 'Starting…' : 'Continue'}
+            {status === 'submitting' ? fr.identification.boutonEnCours : fr.identification.bouton}
           </button>
         </>
       )}

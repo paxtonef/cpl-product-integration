@@ -89,6 +89,10 @@ export const fr = {
     consentement:
       "J'accepte que le numéro d'immatriculation ou le VIN que je saisis soit utilisé pour rechercher l'identité de mon véhicule. Cette recherche peut faire appel à des sources externes de données sur les véhicules.",
     consentementPrecision: "Aucune recherche n'est lancée sans cet accord. Il est demandé à chaque nouvelle identification.",
+    // I-17 identification.bouton / …EnCours — RATIFIÉ À TITRE PROVISOIRE (addendum A1), pour le seul bouton du
+    // formulaire d'identification (D-F03) ; révisable avec la traduction complète de l'interface.
+    bouton: "Lancer l'identification",
+    boutonEnCours: 'Identification en cours…',
   },
   validation: {
     // HR-4 — HORS RÉFÉRENTIEL — RATIFIÉ (R1) : contrainte de VIR (resolution.py:289-291) ; voir aussi l'aide I-11.

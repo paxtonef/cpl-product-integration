@@ -22,7 +22,7 @@ test('B. VIR clarification path: automatic routing, then clarify and continue', 
   await page.getByLabel('Registration country').selectOption('FR')
   // The plate is looked up only with the user's explicit consent.
   await page.getByLabel(CONSENT_LABEL).check()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
 

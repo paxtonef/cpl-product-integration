@@ -55,7 +55,7 @@ export async function registerAndResolveVehicle(
   await page.getByLabel('Registration country').selectOption('FR')
   // A plate or a VIN is looked up only with the user's explicit consent.
   await page.getByLabel(CONSENT_LABEL).check()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+$/)

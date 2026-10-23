@@ -37,7 +37,7 @@ describe('StartCaseForm registration country', () => {
   it('refuses to start without an explicit country, even with a VIN', () => {
     renderForm()
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     expect(screen.getByRole('alert')).toHaveTextContent(/registration country/i)
     expect(startCaseVIR).not.toHaveBeenCalled()
   })
@@ -52,7 +52,7 @@ describe('StartCaseForm registration country', () => {
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
     fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
     fireEvent.click(screen.getByLabelText(CONSENT))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     await waitFor(() => expect(startCaseVIR).toHaveBeenCalledTimes(1))
     expect(startCaseVIR.mock.calls[0][0]).toMatchObject({ vin: 'VF3XXXXXXXXXXXXXX', registration_country_code: 'FR' })
   })
@@ -62,7 +62,7 @@ describe('StartCaseForm registration country', () => {
     fireEvent.change(screen.getByLabelText("Registration number (if you don't have the VIN)"), { target: { value: 'AM-BIG-01' } })
     fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
     fireEvent.click(screen.getByLabelText(CONSENT))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     await waitFor(() => expect(startCaseVIR).toHaveBeenCalledTimes(1))
     expect(startCaseVIR.mock.calls[0][0]).toMatchObject({ registration_number: 'AM-BIG-01', registration_country_code: 'FR' })
   })
@@ -83,7 +83,7 @@ describe('StartCaseForm consent to the external lookup', () => {
     renderForm()
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
     fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     expect(screen.getByRole('alert')).toHaveTextContent(/consent/i)
     expect(startCaseVIR).not.toHaveBeenCalled()
   })
@@ -93,7 +93,7 @@ describe('StartCaseForm consent to the external lookup', () => {
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
     fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
     fireEvent.click(screen.getByLabelText(CONSENT))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     await waitFor(() => expect(startCaseVIR).toHaveBeenCalledTimes(1))
     expect(startCaseVIR.mock.calls[0][0].consent).toEqual({ external_lookup_allowed: true })
   })
@@ -106,7 +106,7 @@ function fillAndSubmit({ vin, plate }: { vin?: string; plate?: string }) {
   }
   fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
   fireEvent.click(screen.getByLabelText(CONSENT))
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
 }
 
 // BF-03: VIR's own rule (17 characters once trimmed), checked before any call; nothing else is checked here.
@@ -144,9 +144,42 @@ describe('StartCaseForm VIN length', () => {
   })
 })
 
-// BF-02 and BF-04: after VIR_TECHNICAL_FAILURE, no raw detail and no "Continue" to a case page that would answer
+// BF-02 (amended by A4) and BF-04: after VIR_TECHNICAL_FAILURE, PI's detail only in the folded technical detail, and
+// no "Continue" to a case page that would answer
 // "not found"; a new identification of the same vehicle (same asset_id) asks again for the identifiers and the
 // consent. Any other result keeps its "Continue".
+// A1: the single button of the identification form, in its provisionally ratified wording, while idle and while
+// sending; the result screen keeps its own "Continue" to the case.
+describe('StartCaseForm button (A1)', () => {
+  beforeEach(() => {
+    startCaseVIR.mockReset()
+    registerVehicle.mockReset()
+  })
+
+  it('reads « Lancer l\'identification », then « Identification en cours… » while sending', async () => {
+    let answer: (value: unknown) => void = () => {}
+    startCaseVIR.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    renderForm()
+    expect(screen.getByRole('button', { name: "Lancer l'identification" })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    expect(screen.queryByText('Starting…')).toBeNull()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    expect(await screen.findByRole('button', { name: 'Identification en cours…' })).toBeDisabled()
+    answer({ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'RESOLVED' })
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "Lancer l'identification" })).toBeNull()
+  })
+
+  it('names the same button on the new-vehicle screen (path A)', () => {
+    render(
+      <MemoryRouter>
+        <Registration />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: "Lancer l'identification" })).toBeInTheDocument()
+  })
+})
+
 describe('StartCaseForm after VIR_TECHNICAL_FAILURE', () => {
   beforeEach(() => {
     startCaseVIR.mockReset()
@@ -163,7 +196,8 @@ describe('StartCaseForm after VIR_TECHNICAL_FAILURE', () => {
     renderForm()
     fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
     await screen.findByText(fr.identification.echec)
-    expect(screen.queryByText(/raw internal detail/)).toBeNull()
+    expect(screen.getByTestId('detail-technique')).not.toHaveAttribute('open')
+    expect(screen.getByTestId('detail-technique')).toHaveTextContent('VIR technical failure: raw internal detail')
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
     expect(screen.getByRole('link', { name: fr.commun.retourDossiers })).toHaveAttribute('href', '/')
 
@@ -218,7 +252,7 @@ describe('StartCaseForm country not covered', () => {
     expect(screen.getByRole('link', { name: fr.commun.retourDossiers })).toHaveAttribute('href', '/')
     // Neither the consent nor the submission is offered for it, and the form cannot be sent anyway.
     expect(screen.queryByLabelText(CONSENT)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    expect(screen.queryByRole('button', { name: fr.identification.bouton })).toBeNull()
     fireEvent.submit(screen.getByRole('form', { name: 'Vehicle identity' }))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(startCaseVIR).not.toHaveBeenCalled()
@@ -302,7 +336,7 @@ describe('Registration: vehicle added and identified on one submission (D-F03)',
     expect(screen.getByRole('form', { name: 'Vehicle identity' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Register' })).toBeNull()
     expect(screen.queryByText('Register your vehicle')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: fr.identification.bouton })).toBeInTheDocument()
   })
 
   it.each([
@@ -321,7 +355,7 @@ describe('Registration: vehicle added and identified on one submission (D-F03)',
     renderRegistration()
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
     fireEvent.click(screen.getByLabelText(CONSENT))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     expect(screen.getByRole('alert')).toHaveTextContent(/registration country/i)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(calls).toEqual([])
@@ -331,7 +365,7 @@ describe('Registration: vehicle added and identified on one submission (D-F03)',
     renderRegistration()
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
     fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     expect(screen.getByRole('alert')).toHaveTextContent(/consent/i)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(calls).toEqual([])
@@ -372,7 +406,7 @@ describe('Registration: vehicle added and identified on one submission (D-F03)',
     // The form, its identifiers and the consent are kept for the new attempt.
     expect(screen.getByLabelText('VIN', { exact: true })).toHaveValue('VF3XXXXXXXXXXXXXX')
     expect(screen.getByLabelText(CONSENT)).toBeChecked()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     await screen.findByText('Résultat : Informations insuffisantes pour identifier le véhicule')
     expect(calls).toEqual(['POST /vehicles', 'POST /cases', 'POST /cases'])
     const [first, second] = startCaseVIR.mock.calls.map((c) => c[0])
@@ -391,7 +425,7 @@ describe('Registration: vehicle added and identified on one submission (D-F03)',
     fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
     await screen.findByRole('alert')
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3YYYYYYYYYYYYYY' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     await screen.findByText('Résultat : Informations insuffisantes pour identifier le véhicule')
     expect(registerVehicle).toHaveBeenCalledTimes(1)
     const [first, second] = startCaseVIR.mock.calls.map((c) => c[0])
@@ -408,7 +442,7 @@ describe('Registration: vehicle added and identified on one submission (D-F03)',
     fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
     expect(await screen.findByRole('alert')).toHaveTextContent(fr.erreurReseau)
     expect(startCaseVIR).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     await screen.findByText('Résultat : Informations insuffisantes pour identifier le véhicule')
     expect(calls).toEqual(['POST /vehicles', 'POST /vehicles', 'POST /cases'])
     expect(registerVehicle.mock.calls[1][0]).toEqual(registerVehicle.mock.calls[0][0])

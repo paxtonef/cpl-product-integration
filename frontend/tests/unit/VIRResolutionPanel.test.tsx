@@ -43,18 +43,40 @@ describe('VIRResolutionPanel status', () => {
   })
 })
 
-// BF-02: after VIR_TECHNICAL_FAILURE the raw technical detail is not shown, and no cause is asserted.
+// BF-02, amended by A4: after VIR_TECHNICAL_FAILURE the main message stays neutral and asserts no cause; PI's
+// detail, when there is one, is given as is in the folded « Détails techniques » only.
 describe('VIRResolutionPanel after VIR_TECHNICAL_FAILURE', () => {
-  it('shows the neutral message, not the detail', () => {
-    render(
-      <VIRResolutionPanel
-        result={{ outcome: 'VIR_TECHNICAL_FAILURE', case_id: 'case-1', detail: 'VIR technical failure: raw internal detail' }}
-      />,
+  // Fictitious value, in the shape PI builds it (cpl_registration.py: f"VIR technical failure: {exc}").
+  const detail = "VIR technical failure: ConnectError('fictive test value: connection refused by vir.test.invalid')"
+
+  it('shows the neutral message, and the raw detail only folded, untranslated and uncommented', () => {
+    const { container } = render(
+      <VIRResolutionPanel result={{ outcome: 'VIR_TECHNICAL_FAILURE', case_id: 'case-1', detail }} />,
     )
     expect(screen.getByRole('status')).toHaveTextContent(fr.identification.echec)
-    expect(screen.queryByText(/raw internal detail/)).toBeNull()
+    expect(screen.getByRole('status')).not.toHaveTextContent(detail)
     expect(screen.queryByText(/Résultat :/)).toBeNull()
     expect(screen.queryByText(/indisponible|insuffisantes/i)).toBeNull()
+    const folded = screen.getByTestId('detail-technique')
+    expect(folded.tagName).toBe('DETAILS')
+    expect(folded).not.toHaveAttribute('open')
+    expect(folded.querySelector('summary')).toHaveTextContent(fr.vehicule.detailsTechniques)
+    // Exactly the summary, then PI's value: nothing added around it.
+    expect(folded.textContent).toBe(fr.vehicule.detailsTechniques + detail)
+    const main = container.cloneNode(true) as HTMLElement
+    main.querySelectorAll('details').forEach((d) => d.remove())
+    expect(main.textContent).not.toContain('fictive test value')
+  })
+
+  it.each([
+    ['absent', undefined],
+    ['null', null],
+    ['empty', ''],
+  ])('shows no technical detail when the detail is %s', (_name, value) => {
+    render(<VIRResolutionPanel result={{ outcome: 'VIR_TECHNICAL_FAILURE', case_id: 'case-1', detail: value }} />)
+    expect(screen.getByRole('status')).toHaveTextContent(fr.identification.echec)
+    expect(screen.queryByTestId('detail-technique')).toBeNull()
+    expect(screen.queryByText(fr.vehicule.detailsTechniques)).toBeNull()
   })
 })
 

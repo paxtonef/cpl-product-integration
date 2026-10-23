@@ -30,13 +30,13 @@ test('N. consent, result with provenance, confirmation, correction, withdrawal, 
 
   // no lookup without consent
   const before = lookups().length
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('alert')).toHaveText(
     'Your consent is needed before your VIN or registration number is looked up.',
   )
   expect(lookups().length).toBe(before)
   await page.getByLabel(CONSENT_LABEL).check()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+$/)
@@ -93,7 +93,7 @@ test('N. a plate shows the providers’ descriptive information apart from the i
   await page.getByLabel('Registration country').selectOption('FR')
   await page.getByLabel(CONSENT_LABEL).check()
   const before = lookups().length
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+$/)
   const afterLookup = lookups()

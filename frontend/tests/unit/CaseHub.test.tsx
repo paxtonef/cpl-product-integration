@@ -70,7 +70,7 @@ describe('CaseHub new identification of the same vehicle', () => {
     fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
     fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'FR' } })
     fireEvent.click(screen.getByLabelText(CONSENT))
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.identification.bouton }))
     await waitFor(() => expect(startCaseVIR).toHaveBeenCalledTimes(1))
     expect(startCaseVIR.mock.calls[0][0]).toMatchObject({ asset_id: 'asset-1', contact_id: 'contact-1' })
     expect(await screen.findByText('Résultat : Identification provisoire')).toBeInTheDocument()

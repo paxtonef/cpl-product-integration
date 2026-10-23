@@ -139,7 +139,7 @@ test('O4. identity not established by VIR: PGDR opens nothing and says why', asy
   await page.getByLabel('VIN', { exact: true }).fill('VF1XXXXXXXXXXXXXX')
   await page.getByLabel('Registration country').selectOption('FR')
   await page.getByLabel(fr.identification.consentement).check()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+/)
