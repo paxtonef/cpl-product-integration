@@ -3,7 +3,7 @@
 // operation (accounts and their contacts are created by the operator
 // command), so createContact is gone; login/logout/session and the user's
 // own case list were added with authentication.
-import { toApiError } from './errors'
+import { networkError, toApiError } from './errors'
 import type {
   ArtifactResponse,
   CaseHistoryResponse,
@@ -42,12 +42,18 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken
-  const response = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers,
-    credentials: 'same-origin',
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
+  let response: Response
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    // No response at all: not a session end, and nothing is known of what the service did.
+    throw networkError()
+  }
   if (!response.ok) {
     if (response.status === 401 && path !== '/auth/login') {
       csrfToken = null

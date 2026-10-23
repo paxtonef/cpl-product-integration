@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '../../src/api/client'
-import { ApiError } from '../../src/api/errors'
+import { ApiError, networkError } from '../../src/api/errors'
 import { Login } from '../../src/routes/Login'
+import { fr } from '../../src/textes/fr'
 
 function renderLogin() {
   render(
@@ -45,5 +46,19 @@ describe('Login', () => {
     signIn('wrong-password')
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid login or password.')
     expect(screen.getByLabelText('Password')).toHaveValue('')
+  })
+
+  // BF-13 (Q-E05): no response at all is not a wrong password nor UNEXPECTED.
+  it('shows the network message when the sign-in gets no response', async () => {
+    vi.mocked(apiClient.login).mockRejectedValue(networkError())
+    renderLogin()
+    signIn('a-long-password')
+    expect(await screen.findByRole('alert')).toHaveTextContent(fr.erreurReseau)
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/Invalid login|Something went wrong/)
+  })
+
+  it('shows no end-of-session message on a plain visit', () => {
+    renderLogin()
+    expect(screen.queryByText(fr.session.terminee)).toBeNull()
   })
 })

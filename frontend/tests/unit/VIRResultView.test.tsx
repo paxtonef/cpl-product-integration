@@ -4,6 +4,14 @@ import { apiClient } from '../../src/api/client'
 import { ApiError } from '../../src/api/errors'
 import type { VIRResolutionView } from '../../src/api/types'
 import { VIRResultView } from '../../src/components/VIRResultView'
+import { fr } from '../../src/textes/fr'
+
+// What the driver reads without opening any folded detail (<details> content left out).
+function mainText(element: HTMLElement): string {
+  const copy = element.cloneNode(true) as HTMLElement
+  copy.querySelectorAll('details').forEach((d) => d.remove())
+  return copy.textContent ?? ''
+}
 
 function view(overrides: Partial<VIRResolutionView> = {}): VIRResolutionView {
   const confirmable = (field_path: string, extra: Record<string, unknown> = {}) => ({
@@ -65,8 +73,8 @@ describe('VIRResultView', () => {
     const row = within(fields).getByRole('row', { name: /manufacturer/i })
     expect(row).toHaveTextContent('MARQUE-FICTIVE')
     expect(row).toHaveTextContent('fourni par une source, non établi')
-    expect(row).toHaveTextContent('provider-vincario-vin')
-    expect(within(fields).getByRole('row', { name: /model year/i })).toHaveTextContent('Other value: 2020 (driver_confirmation')
+    expect(row).toHaveTextContent('fournisseur, simulé')
+    expect(within(fields).getByRole('row', { name: /model year/i })).toHaveTextContent('Other value: 2020 (confirmé par vous)')
     expect(screen.getByRole('region', { name: 'Unknown' })).toHaveTextContent('Generation')
     expect(screen.getByRole('region', { name: 'Contradictions' })).toHaveTextContent('2020')
     expect(screen.getByRole('region', { name: 'Candidates set aside' })).toHaveTextContent('Puissance différente')
@@ -90,7 +98,8 @@ describe('VIRResultView', () => {
   it('offers the seven fields, nothing preselected, and confirms an explicit value', async () => {
     render(<VIRResultView caseId="case-1" />)
     const panel = await screen.findByRole('region', { name: 'Confirm what you know' })
-    expect(within(panel).getAllByRole('group')).toHaveLength(7)
+    // The seven fieldsets (a folded detail of source identifiers is a group too, not a field).
+    expect(within(panel).getAllByRole('group').filter((g) => g.tagName === 'FIELDSET')).toHaveLength(7)
     const drivetrain = within(panel).getByRole('group', { name: 'Driven wheels' })
     const select = within(drivetrain).getByLabelText('Your value for Driven wheels') as HTMLSelectElement
     expect(select.value).toBe('')
@@ -123,5 +132,63 @@ describe('VIRResultView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Confirm' })).toHaveLength(0))
     expect(screen.getByText(/diagnostic has started/i)).toBeInTheDocument()
+  })
+
+  // BF-09 (D-F06): a level in the main view, never the numeric score; the score stays in the folded detail.
+  it('shows the identification and its confidence level without a numeric score in the main view', async () => {
+    render(<VIRResultView caseId="case-1" />)
+    const section = await screen.findByRole('region', { name: 'Vehicle identity details' })
+    expect(section).toHaveTextContent('Identification : Identification provisoire — niveau de confiance : moyen')
+    expect(mainText(section)).not.toContain('0.74')
+    expect(mainText(section)).not.toContain('provisionally_resolved')
+    const details = screen.getByTestId('vir-score-details')
+    expect(details).toHaveTextContent('Score de confiance : 0.74')
+    expect(within(details).getByText(fr.vehicule.detailsTechniques)).toBeVisible()
+    expect(details).not.toHaveAttribute('open')
+  })
+
+  it('presents « confirmed » as a level of confidence, never as a certainty', async () => {
+    vi.mocked(apiClient.getCaseVIR).mockResolvedValue(view({ resolution_status: 'resolved', confidence: { score: 0.97, level: 'confirmed' } }))
+    render(<VIRResultView caseId="case-1" />)
+    const section = await screen.findByRole('region', { name: 'Vehicle identity details' })
+    expect(section).toHaveTextContent('niveau de confiance : confirmé')
+    expect(mainText(section)).not.toMatch(/certain/i)
+    expect(mainText(section)).not.toContain('0.97')
+  })
+
+  it('shows an unknown status or level code as given, never as a reassuring label', async () => {
+    vi.mocked(apiClient.getCaseVIR).mockResolvedValue(view({ resolution_status: 'new_code', confidence: { score: 0.5, level: 'new_level' } }))
+    render(<VIRResultView caseId="case-1" />)
+    expect(await screen.findByRole('region', { name: 'Vehicle identity details' })).toHaveTextContent(
+      'Identification : new_code — niveau de confiance : new_level')
+  })
+
+  // BF-12 (D-F10): the method first; technical source identifiers only in a folded detail; « simulé » kept beside it.
+  it('shows the method and « simulé » first, and the source identifiers only in the detail', async () => {
+    render(<VIRResultView caseId="case-1" />)
+    const section = await screen.findByRole('region', { name: 'Vehicle identity details' })
+    for (const id of ['provider-vincario-vin', 'driver_confirmation', 'provider-fr-regcheck']) {
+      expect(mainText(section)).not.toContain(id)
+      expect(section).toHaveTextContent(id)
+    }
+    const row = within(screen.getByRole('table', { name: 'Identified characteristics' })).getByRole('row', { name: /manufacturer/i })
+    expect(mainText(row)).toContain('fournisseur, simulé')
+    const ids = within(row).getByTestId('source-ids')
+    expect(ids).toHaveTextContent('Identifiants des sources : provider-vincario-vin')
+    expect(ids).not.toHaveAttribute('open')
+    expect(mainText(screen.getByRole('region', { name: 'Contradictions' }))).toContain('2020 (confirmé par vous) / 2019 (fournisseur)')
+    expect(mainText(screen.getByRole('region', { name: 'Candidates set aside' }))).toContain(
+      'votre valeur 81 (non vérifiée) ; valeur du véhicule écarté 66 (fournisseur)')
+    // No method is given for this identifier anywhere in the result: none is invented.
+    expect(mainText(screen.getByRole('region', { name: 'Information supplied by the providers' }))).toContain(
+      'VERSION-FICTIVE (méthode non indiquée, simulé)')
+    expect(mainText(screen.getByRole('group', { name: 'Model year' }))).toContain('Proposé par les sources : 2019 (fournisseur)')
+  })
+
+  it('keeps « simulé » visible beside the method even without the simulated note', async () => {
+    vi.mocked(apiClient.getCaseVIR).mockResolvedValue(view({ simulated: false }))
+    render(<VIRResultView caseId="case-1" />)
+    const row = within(await screen.findByRole('table', { name: 'Identified characteristics' })).getByRole('row', { name: /manufacturer/i })
+    expect(mainText(row)).toContain('fournisseur, simulé')
   })
 })

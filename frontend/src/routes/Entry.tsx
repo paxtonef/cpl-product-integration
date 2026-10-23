@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import type { CaseListEntry } from '../api/types'
+import { fr, libelleDossier } from '../textes/fr'
 
 export function Entry() {
   const [cases, setCases] = useState<CaseListEntry[] | null>(null)
@@ -24,24 +25,22 @@ export function Entry() {
 
   return (
     <main>
-      <h1>Vehicle diagnostic</h1>
+      <h1>{fr.global.nomApplication}</h1>
       <p>
         <Link to="/register">Start a new vehicle registration</Link>
       </p>
-      <section aria-label="Your cases">
-        <h2>Your cases</h2>
+      <section aria-label={fr.accueil.listeTitre}>
+        <h2>{fr.accueil.listeTitre}</h2>
         {cases === null ? (
           <p role="status">Loading…</p>
         ) : cases.length === 0 ? (
-          <p>No case yet.</p>
+          <p>{fr.accueil.listeVide}</p>
         ) : (
           <ul>
             {cases.map((c) => (
               <li key={c.case_id}>
-                <Link to={`/cases/${c.case_id}`}>
-                  Case {c.case_id.slice(0, 8)} — {c.case_status}
-                  {c.created_at ? ` — ${new Date(c.created_at).toLocaleString()}` : ''}
-                </Link>
+                {/* The case's date only: its CPL status stays in the data, not shown (D-F05). */}
+                <Link to={`/cases/${c.case_id}`}>{libelleDossier(c.created_at)}</Link>
               </li>
             ))}
           </ul>

@@ -51,7 +51,8 @@ test('N. consent, result with provenance, confirmation, correction, withdrawal, 
     'These are simulated or test data: they do not come from a confirmed provider lookup.',
   )
   const fields = details.getByRole('table', { name: 'Identified characteristics' })
-  await expect(fields.getByRole('row', { name: /^Manufacturer/ })).toContainText('provider-vincario-vin')
+  await expect(fields.getByRole('row', { name: /^Manufacturer/ })).toContainText('fournisseur')
+  await expect(fields.getByRole('row', { name: /^Manufacturer/ }).getByTestId('source-ids')).toContainText('provider-vincario-vin')
   await expect(fields.getByRole('row', { name: /^Model year/ })).toContainText('2019')
   await expect(page.locator('body')).not.toContainText(vin)
 

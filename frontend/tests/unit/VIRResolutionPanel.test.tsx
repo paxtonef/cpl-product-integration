@@ -8,7 +8,8 @@ import { fr } from '../../src/textes/fr'
 // cause; an unknown code stays as given.
 describe('VIRResolutionPanel status', () => {
   const cases: [string, string][] = [
-    ['RESOLVED', 'Véhicule identifié'],
+    // BF-15 (Q-E07): RESOLVED, while this response does not say whether the data were simulated.
+    ['RESOLVED', "Résultat d'identification disponible"],
     ['PARTIALLY_RESOLVED', 'Identification provisoire'],
     ['AMBIGUOUS', 'Plusieurs véhicules possibles : une précision est nécessaire'],
     ['UNRESOLVED', 'Informations insuffisantes pour identifier le véhicule'],
@@ -27,6 +28,13 @@ describe('VIRResolutionPanel status', () => {
     render(<VIRResolutionPanel result={{ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'RESOLVED' }} />)
     expect(screen.getByText(fr.identification.resultatOrigineNonIndiquee)).toBeInTheDocument()
     expect(screen.queryByText(/vérifié/i)).toBeNull()
+  })
+
+  it('BF-15: RESOLVED is never shown as « Véhicule identifié » here, and keeps the cautious mention', () => {
+    render(<VIRResolutionPanel result={{ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'RESOLVED' }} />)
+    expect(screen.getByText(`Résultat : ${fr.identification.resultatDisponible}`)).toBeInTheDocument()
+    expect(screen.queryByText(/Véhicule identifié/)).toBeNull()
+    expect(screen.getByText(fr.identification.resultatOrigineNonIndiquee)).toBeInTheDocument()
   })
 
   it('shows an unknown code as given', () => {

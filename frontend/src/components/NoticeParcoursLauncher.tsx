@@ -3,6 +3,7 @@ import { apiClient, apiPageUrl } from '../api/client'
 import { ApiError } from '../api/errors'
 import type { NoticeParcoursResponse, NoticeResult, NoticeTextSegment } from '../api/types'
 import { ErrorBanner } from './ErrorBanner'
+import { fr } from '../textes/fr'
 
 function plain(segments: NoticeTextSegment[]): string {
   return segments.map((s) => s.text ?? '').join('')
@@ -55,7 +56,8 @@ function Refusal({ refusal, go }: { refusal: NoticeParcoursResponse; go: (url: s
   )
 }
 
-// One confirmed result, as kept: the notice edition, the driver's own selection and the exact texts.
+// One confirmed result, as kept: the notice edition, the driver's own selection and the exact texts. The
+// notice fingerprint stays with the result, in a folded detail rather than the main view (D-F09).
 function KeptResult({ result }: { result: NoticeResult }) {
   const lang = result.notice.language ?? undefined
   const stops = result.premier_constat.presentation?.stops_confirmed ?? []
@@ -63,11 +65,15 @@ function KeptResult({ result }: { result: NoticeResult }) {
     <article data-testid={`notice-result-${result.record_id}`}>
       <h4>Confirmed on {new Date(result.confirmation.confirmed_at).toLocaleString()}</h4>
       <p>
-        Notice: <span lang={lang}>{result.notice.title} — {result.notice.edition}</span> (fingerprint{' '}
-        {result.notice.content_sha256.slice(0, 12)})
+        {fr.resultats.noticePrefixe}
+        <span lang={lang}>{result.notice.title} — {result.notice.edition}</span>
       </p>
+      <details data-testid="notice-result-details">
+        <summary>{fr.vehicule.detailsTechniques}</summary>
+        <p>{fr.resultats.empreinte(result.notice.content_sha256.slice(0, 12))}</p>
+      </details>
       <p>
-        Your selection, not a recognition:{' '}
+        {fr.resultats.selection}{' '}
         <span lang={lang}>{result.sections.map((s) => s.designation).join(', ')}</span>
       </p>
       {stops.map((stop, i) => (
@@ -144,15 +150,12 @@ export function NoticeParcoursLauncher({
   return (
     <section aria-label="Warning lights">
       <h2>Warning lights</h2>
-      <p>
-        Compare a warning light with the images of your vehicle's manufacturer notice, then read what the notice
-        says. Images proposed from your photo are only an aid: you choose and confirm.
-      </p>
+      <p>{fr.voyants.explication}</p>
       {error && <ErrorBanner error={error} />}
       {refusal && <Refusal refusal={refusal} go={go} />}
-      <p>Opening the notice always starts a new parcours from the beginning.</p>
+      <p>{fr.voyants.nouveauParcours}</p>
       <button type="button" onClick={open} disabled={status === 'opening'}>
-        Open the manufacturer notice
+        {fr.voyants.ouvrir}
       </button>
       {kept && kept.length > 0 && (
         <section aria-label="Confirmed results">

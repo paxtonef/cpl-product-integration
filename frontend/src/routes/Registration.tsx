@@ -16,6 +16,9 @@ const VIN_LENGTH = 17
 // user (VIR's countries.yaml: France is the only enabled one); never preselected
 // nor deduced here.
 const REGISTRATION_COUNTRIES = [{ code: 'FR', label: 'France' }]
+// A vehicle registered elsewhere is never declared as French: this choice is never sent, and no identification is
+// requested for it (Q-E06).
+const OTHER_COUNTRY = 'OTHER'
 
 export function StartCaseForm({ contactId, assetId }: { contactId: string; assetId: string }) {
   const [vin, setVin] = useState('')
@@ -30,6 +33,8 @@ export function StartCaseForm({ contactId, assetId }: { contactId: string; asset
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     setError(null)
+    // A country not covered: its own message is already shown, and nothing is sent.
+    if (registrationCountry === OTHER_COUNTRY) return
     if (!vin.trim() && !registrationNumber.trim()) {
       setError(new ApiError('VALIDATION', 'Please enter a VIN or a registration number.', 422))
       return
@@ -139,24 +144,37 @@ export function StartCaseForm({ contactId, assetId }: { contactId: string; asset
               {country.label}
             </option>
           ))}
+          <option value={OTHER_COUNTRY}>{fr.identification.paysAutre}</option>
         </select>
       </div>
-      <div>
-        <input
-          id="externalLookupConsent"
-          type="checkbox"
-          checked={consent}
-          onChange={(event) => setConsent(event.target.checked)}
-          disabled={status === 'submitting'}
-        />
-        <label htmlFor="externalLookupConsent">
-          I agree that my VIN or registration number is sent to the vehicle-data providers to identify my vehicle
-        </label>
-        <p>Nothing is looked up without this consent; the number is sent only for this lookup.</p>
-      </div>
-      <button type="submit" disabled={status === 'submitting'}>
-        {status === 'submitting' ? 'Starting…' : 'Continue'}
-      </button>
+      {registrationCountry === OTHER_COUNTRY ? (
+        // The only way out offered is the one that exists: back to the cases.
+        <div role="status">
+          <p>{fr.identification.paysNonCouvert}</p>
+          <p>
+            <Link to="/">{fr.commun.retourDossiers}</Link>
+          </p>
+        </div>
+      ) : (
+        <>
+          <div>
+            <input
+              id="externalLookupConsent"
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+              disabled={status === 'submitting'}
+            />
+            <label htmlFor="externalLookupConsent">
+              I agree that my VIN or registration number is sent to the vehicle-data providers to identify my vehicle
+            </label>
+            <p>Nothing is looked up without this consent; the number is sent only for this lookup.</p>
+          </div>
+          <button type="submit" disabled={status === 'submitting'}>
+            {status === 'submitting' ? 'Starting…' : 'Continue'}
+          </button>
+        </>
+      )}
     </form>
   )
 }

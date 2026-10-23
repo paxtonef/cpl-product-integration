@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 import { registerAndResolveVehicle, signIn } from './helpers'
+import { fr } from '../../src/textes/fr'
 
 // Q. Clôture PGDR V1, against the assembly with the FAKE sorting transport of the trials
 // (E2E_NOTICE_SORTER=faux) and a frontend built WITHOUT the legacy dialogue: the case page links to no
@@ -20,14 +21,14 @@ test('Q1. no dialogue: no legacy link, no free text field on any screen of the p
   if (process.env.E2E_NOTICE_SORTER !== 'faux') throw new Error('E2E_NOTICE_SORTER=faux is not set')
   const caseId = await registerAndResolveVehicle(page, { vin: 'VF3XXXXXXXXXXXXXX', user: 'A' })
   await page.goto(`/cases/${caseId}`)
-  await expect(page.getByRole('button', { name: 'Open the manufacturer notice' })).toBeVisible()
+  await expect(page.getByRole('button', { name: fr.voyants.ouvrir })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Start a diagnostic' })).toHaveCount(0)
   await page.goto(`/cases/${caseId}/diagnostic`)
   await expect(page.locator('textarea')).toHaveCount(0)
   await expect(page.getByText("Tell us what's wrong")).toHaveCount(0)
 
   await page.goto(`/cases/${caseId}`)
-  await page.getByRole('button', { name: 'Open the manufacturer notice' }).click()
+  await page.getByRole('button', { name: fr.voyants.ouvrir }).click()
   await expect(page).toHaveURL(/\/api\/v1\?p=V1-[0-9a-f]{32}$/)
   await noFreeText(page)
   await page.locator('#vir-continue').click()
@@ -69,7 +70,7 @@ test('Q2. identity not established: refusal, then the safety instructions withou
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+/)
-  await page.getByRole('button', { name: 'Open the manufacturer notice' }).click()
+  await page.getByRole('button', { name: fr.voyants.ouvrir }).click()
   await expect(page.getByTestId('notice-refusal').locator('p').first()).toHaveText(
     "L'identité du véhicule n'est pas établie par VIR.",
   )

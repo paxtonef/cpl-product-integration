@@ -11,7 +11,12 @@ export function isClarificationRequired(status: string | null | undefined, hasQu
 
 // vir_resolution_status carries CPL's resolution status (RESOLVED, PARTIALLY_RESOLVED, …), shown with its
 // French presentation label; an unknown code is shown as is. This response does not say whether the data
-// were simulated, so the status is never presented as a verified identification.
+// were simulated, so the status is never presented as a verified identification: RESOLVED is shown as an
+// available result (Q-E07), not as an identified vehicle, until PI says whether the data were real.
+function statusLabel(status: string): string {
+  return status === 'RESOLVED' ? fr.identification.resultatDisponible : libelleStatutCpl(status)
+}
+
 export function VIRResolutionPanel({ result }: { result: CaseVIRResponse }) {
   if (result.outcome === VIR_TECHNICAL_FAILURE) {
     return (
@@ -28,7 +33,7 @@ export function VIRResolutionPanel({ result }: { result: CaseVIRResponse }) {
       {status && (
         <>
           <p>
-            <strong>{fr.identification.resultatStatut(libelleStatutCpl(status))}</strong>
+            <strong>{fr.identification.resultatStatut(statusLabel(status))}</strong>
           </p>
           <p>{fr.identification.resultatOrigineNonIndiquee}</p>
         </>

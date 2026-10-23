@@ -39,6 +39,15 @@ describe('CaseHub title', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(fr.dossier.titre)
     expect(screen.queryByText(/Vehicle identity resolved/)).toBeNull()
   })
+
+  // BF-08 (D-F05): the CPL case status (D-02) is not shown; it stays in the data.
+  it.each(['OPEN', 'IN_PROGRESS', 'WAITING_FOR_EXTERNAL_INFORMATION'])('does not show the raw case status %s', (status) => {
+    caseStatus = { case_id: 'case-1', case_status: status, contact_id: 'contact-1', asset_id: 'asset-1' }
+    renderHub()
+    expect(screen.queryByText(/Case status/)).toBeNull()
+    expect(screen.queryByText(new RegExp(status))).toBeNull()
+    expect(screen.queryByText(/État du dossier/)).toBeNull()
+  })
 })
 
 // BF-04: a new identification of this case's vehicle, by the existing POST /cases with the same asset_id.

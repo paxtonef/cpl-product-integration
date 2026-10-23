@@ -25,6 +25,6 @@ test('H. return to existing Case via a genuinely new browser context', async ({ 
 test('H2. Entry screen case list navigates to the case', async ({ page }) => {
   const caseId = await registerAndResolveVehicle(page)
   await page.goto('/')
-  await page.getByRole('link', { name: new RegExp(`Case ${caseId.slice(0, 8)}`) }).click()
+  await page.locator(`a[href="/cases/${caseId}"]`).click()
   await expect(page).toHaveURL(new RegExp(`/cases/${caseId}`))
 })

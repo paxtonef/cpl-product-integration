@@ -1,5 +1,6 @@
 import { type Page, type Request, expect, test } from '@playwright/test'
 import { registerAndResolveVehicle, signIn } from './helpers'
+import { fr } from '../../src/textes/fr'
 
 // O. PGDR's V1 notice parcours in the product, against the assembly whose PGDR
 // has a FICTIVE notice for VIR's simulated Peugeot 3008 II and the FAKE
@@ -25,7 +26,7 @@ const PHOTO = Buffer.from(
 )
 
 async function openNotice(page: Page): Promise<string> {
-  await page.getByRole('button', { name: 'Open the manufacturer notice' }).click()
+  await page.getByRole('button', { name: fr.voyants.ouvrir }).click()
   await expect(page).toHaveURL(/\/api\/v1\?p=V1-[0-9a-f]{32}$/)
   await page.locator('#vir-continue').click()
   await page.locator('#consent-box').check()
@@ -145,7 +146,7 @@ test('O4. identity not established by VIR: PGDR opens nothing and says why', asy
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+/)
   const caseId = new URL(page.url()).pathname.split('/')[2]
   await page.goto(`/cases/${caseId}`)
-  await page.getByRole('button', { name: 'Open the manufacturer notice' }).click()
+  await page.getByRole('button', { name: fr.voyants.ouvrir }).click()
   // Passe provenance: the refusal also shows the keys compared, PGDR's reasons and the next action.
   await expect(page.getByTestId('notice-refusal').locator('p').first()).toHaveText(
     "L'identité du véhicule n'est pas établie par VIR.",

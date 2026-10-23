@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient, onUnauthenticated } from '../../src/api/client'
+import { ApiError, NETWORK_FAILURE_CATEGORY, isNetworkError } from '../../src/api/errors'
 
 // Preparation for production, block 3: the browser holds no secret of its
 // own -- the session lives in an HttpOnly cookie the page never reads, and
@@ -90,5 +91,25 @@ describe('apiClient session handling', () => {
 
   it('offers no contact creation (accounts are created by the operator)', () => {
     expect('createContact' in apiClient).toBe(false)
+  })
+
+  // BF-13 (Q-E05): a fetch that gets no response is a network failure, neither UNEXPECTED nor a session end.
+  it('turns a rejected fetch into a network failure, without ending the session', async () => {
+    const listener = vi.fn()
+    const unsubscribe = onUnauthenticated(listener)
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const error = await apiClient.getCase('case-1').catch((err) => err)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error.category).toBe(NETWORK_FAILURE_CATEGORY)
+    expect(isNetworkError(error)).toBe(true)
+    expect(listener).not.toHaveBeenCalled()
+    unsubscribe()
+  })
+
+  it('keeps a server error with a response apart from a network failure', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('oops', { status: 500 }))
+    const error = await apiClient.getCase('case-1').catch((err) => err)
+    expect(error.category).toBe('UNEXPECTED')
+    expect(isNetworkError(error)).toBe(false)
   })
 })

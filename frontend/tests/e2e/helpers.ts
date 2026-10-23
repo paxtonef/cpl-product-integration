@@ -1,4 +1,5 @@
 import { type Page, expect } from '@playwright/test'
+import { fr } from '../../src/textes/fr'
 
 export const CONSENT_LABEL =
   'I agree that my VIN or registration number is sent to the vehicle-data providers to identify my vehicle'
@@ -25,7 +26,7 @@ export async function signIn(page: Page, user: 'A' | 'B' | 'C' = 'A') {
 export async function ensureSignedIn(page: Page, user: 'A' | 'B' = 'A') {
   await page.goto('/')
   const signInHeading = page.getByRole('heading', { name: 'Sign in' })
-  const home = page.getByRole('heading', { name: 'Vehicle diagnostic' })
+  const home = page.getByRole('heading', { name: fr.global.nomApplication })
   await expect(signInHeading.or(home)).toBeVisible()
   if (await signInHeading.isVisible()) await signIn(page, user)
   await expect(home).toBeVisible()

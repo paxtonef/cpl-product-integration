@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const startCaseVIR = vi.fn()
 vi.mock('../../src/api/client', () => ({ apiClient: { startCaseVIR: (...args: unknown[]) => startCaseVIR(...args) } }))
 
+import { networkError } from '../../src/api/errors'
 import { StartCaseForm } from '../../src/routes/Registration'
 import { fr } from '../../src/textes/fr'
 
@@ -184,5 +185,63 @@ describe('StartCaseForm after VIR_TECHNICAL_FAILURE', () => {
     setItem.mockRestore()
     expect(document.body.innerHTML).not.toContain('VF3XXXXXXXXXXXXXX')
     expect(document.body.innerHTML).not.toContain('AB-123-CD')
+  })
+})
+
+// BF-14 (Q-E06): a vehicle registered elsewhere is never declared as French, and nothing is sent for it.
+describe('StartCaseForm country not covered', () => {
+  beforeEach(() => {
+    startCaseVIR.mockReset()
+    startCaseVIR.mockResolvedValue({ outcome: 'SUCCESS', case_id: 'case-1', vir_resolution_status: 'RESOLVED' })
+  })
+
+  it('offers another country explicitly, still with nothing preselected', () => {
+    renderForm()
+    const select = screen.getByLabelText('Registration country') as HTMLSelectElement
+    expect(select.value).toBe('')
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Choose…', 'France', fr.identification.paysAutre])
+  })
+
+  it('leads to its own message and sends no identification request', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    renderForm()
+    fireEvent.change(screen.getByLabelText('VIN', { exact: true }), { target: { value: 'VF3XXXXXXXXXXXXXX' } })
+    fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'OTHER' } })
+    const message = screen.getByRole('status')
+    expect(message).toHaveTextContent(fr.identification.paysNonCouvert)
+    expect(screen.getByRole('link', { name: fr.commun.retourDossiers })).toHaveAttribute('href', '/')
+    // Neither the consent nor the submission is offered for it, and the form cannot be sent anyway.
+    expect(screen.queryByLabelText(CONSENT)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    fireEvent.submit(screen.getByRole('form', { name: 'Vehicle identity' }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(startCaseVIR).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(setItem).not.toHaveBeenCalled()
+    expect(document.cookie).toBe('')
+    setItem.mockRestore()
+  })
+
+  it('names no component, no other route and no safety instruction', () => {
+    renderForm()
+    fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'OTHER' } })
+    const text = screen.getByRole('status').textContent ?? ''
+    expect(text).not.toMatch(/\b(VIR|PI|CPL|PGDR|IDC)\b/)
+    expect(text).not.toMatch(/notice|voyant|sécurité|arrêt|rouler|garage|plus tard|bientôt/i)
+  })
+
+  it('still identifies a French vehicle once France is chosen again', async () => {
+    renderForm()
+    fireEvent.change(screen.getByLabelText('Registration country'), { target: { value: 'OTHER' } })
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    await waitFor(() => expect(startCaseVIR).toHaveBeenCalledTimes(1))
+    expect(startCaseVIR.mock.calls[0][0].registration_country_code).toBe('FR')
+  })
+
+  it('shows the network message when the identification gets no response (BF-13)', async () => {
+    startCaseVIR.mockRejectedValue(networkError())
+    renderForm()
+    fillAndSubmit({ vin: 'VF3XXXXXXXXXXXXXX' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(fr.erreurReseau)
   })
 })

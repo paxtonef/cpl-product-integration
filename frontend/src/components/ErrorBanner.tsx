@@ -1,4 +1,5 @@
-import { ApiError, ApiErrorCategory } from '../api/errors'
+import { ApiError, ApiErrorCategory, NETWORK_FAILURE_CATEGORY } from '../api/errors'
+import { fr } from '../textes/fr'
 
 const CATEGORY_MESSAGE: Record<string, string> = {
   [ApiErrorCategory.NOT_FOUND]: 'This item could not be found.',
@@ -26,6 +27,7 @@ const CATEGORY_MESSAGE: Record<string, string> = {
     'confirmed results are not affected.',
   [ApiErrorCategory.MEDIA_NOT_KEPT]: 'This photo is no longer kept (retention period ended). Please add a new photo.',
   [ApiErrorCategory.UNEXPECTED]: 'Something went wrong. Please try again.',
+  [NETWORK_FAILURE_CATEGORY]: fr.erreurReseau,
 }
 
 // Client-side-only category for form validation errors constructed by this

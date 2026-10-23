@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { registerAndResolveVehicle, signIn } from './helpers'
+import { fr } from '../../src/textes/fr'
 
 // L. Two users (preparation for production, block 3): B never sees A's
 // case, by direct URL or in the list; signing out ends access.
@@ -12,8 +13,8 @@ test('L. a second user cannot reach the first user\'s case', async ({ page, brow
   await signIn(pageB, 'B')
   await expect(pageB.getByRole('alert')).toHaveText('This item could not be found.')
   await pageB.goto('/')
-  await expect(pageB.getByRole('heading', { name: 'Your cases' })).toBeVisible()
-  await expect(pageB.getByRole('link', { name: new RegExp(`Case ${caseId.slice(0, 8)}`) })).toHaveCount(0)
+  await expect(pageB.getByRole('heading', { name: fr.accueil.listeTitre })).toBeVisible()
+  await expect(pageB.locator(`a[href="/cases/${caseId}"]`)).toHaveCount(0)
   await contextB.close()
 
   await page.goto('/')

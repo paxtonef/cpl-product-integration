@@ -37,8 +37,8 @@ export function CaseHub() {
     <JourneyShell caseId={caseId} expectedScreens={LEGACY_DIALOGUE ? ['case-hub'] : ['case-hub', 'diagnostic-question', 'refusal']}>
       {(state) => (
         <main>
+          {/* The CPL case status stays in the data (state.caseStatus), not shown (D-F05). */}
           <h1>{fr.dossier.titre}</h1>
-          <p>Case status: {state.caseStatus.case_status}</p>
           <VIRResultView caseId={caseId} />
           {state.caseStatus.contact_id && state.caseStatus.asset_id && (
             <IdentifyAgain key={caseId} contactId={state.caseStatus.contact_id} assetId={state.caseStatus.asset_id} />

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ErrorBanner } from '../../src/components/ErrorBanner'
-import { ApiError } from '../../src/api/errors'
+import { ApiError, networkError } from '../../src/api/errors'
 
 describe('ErrorBanner', () => {
   it('renders a distinct message per error category', () => {
@@ -35,5 +35,11 @@ describe('ErrorBanner', () => {
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent(/photo is no longer kept/i)
     expect(alert).not.toHaveTextContent(/raw backend detail|something went wrong/i)
+  })
+
+  it('shows C-RES-1 for a network failure recognised by the client (BF-13)', () => {
+    render(<ErrorBanner error={networkError()} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Connexion au service impossible. Vérifiez votre connexion Internet, puis réessayez.')
   })
 })
