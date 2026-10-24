@@ -361,7 +361,7 @@ async def resolve_vehicle_identity(
                 outcome=DiagnosticStartOutcome.CASE_ORCHESTRATION_FAILURE, contact_id=contact_id, asset_id=asset_id,
                 case_id=case_id, vir_execution_id=vir_result.execution_id, vir_artifact_id=vir_result.artifact_id,
                 cpl_resolution_status=vir_result.cpl_resolution_status,
-                detail=f"VIR resolution persisted correctly, but Case synchronization failed: {sync_error.underlying_error}",
+                detail="VIR resolution persisted correctly, but Case synchronization failed.",
             )
 
     return VehicleIdentityResolutionResult(
@@ -549,6 +549,9 @@ async def continue_vehicle_diagnostic(
 
 # -- internal helpers -------------------------------------------------------
 
+CASE_SYNC_UNDERLYING_ERROR = "internal error"
+
+
 def _sync_case_with_execution(
     *, case_id: UUID, execution_id: Optional[UUID], target_status: str, authority: AuthorityContext,
     observed_status_label: str,
@@ -586,10 +589,11 @@ def _sync_case_with_execution(
             )
             session.commit()
         return None
-    except Exception as exc:  # noqa: BLE001 — the entire point of this repair: never let this propagate raw
+    except Exception:  # noqa: BLE001 — the entire point of this repair: never let this propagate raw
+        # Fixed text, never str(exc): it is copied into API answers and may carry SQL, parameters or the database host.
         return CaseOrchestrationTransitionError(
             case_id=case_id, pgdr_execution_id=execution_id, observed_pgdr_status=observed_status_label,
-            intended_case_status=target_status, underlying_error=str(exc),
+            intended_case_status=target_status, underlying_error=CASE_SYNC_UNDERLYING_ERROR,
         )
 
 
