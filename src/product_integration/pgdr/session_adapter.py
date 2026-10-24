@@ -260,8 +260,8 @@ def _persist_current_state(
                 pending_questions=[], pgdr_session_state=pgdr_session.state.value,
                 artifact_id=artifact_result.object_id,
             )
-    except Exception as exc:  # noqa: BLE001 — genuine CPL persistence failure
-        return _mark_failed(execution_id, detail=f"CPL persistence failure: {exc}", authority=authority)
+    except Exception:  # noqa: BLE001 — genuine CPL persistence failure; fixed detail, never str(exc)
+        return _mark_failed(execution_id, detail="CPL persistence failure.", authority=authority)
 
 
 def start_pgdr_session(
@@ -342,9 +342,9 @@ def start_pgdr_session(
     # input without requiring PGDR, CPL, or governance-metadata changes.
     try:
         pgdr_session = session_controller.start(request)
-    except Exception as exc:  # noqa: BLE001 — a genuine PGDR-side failure
+    except Exception:  # noqa: BLE001 — a genuine PGDR-side failure; fixed detail, never str(exc)
         result = _mark_failed(
-            execution_id, detail=f"PGDR start() failed: {exc}", authority=authority,
+            execution_id, detail="PGDR start() failed.", authority=authority,
             outcome=PGDRSessionOutcome.PGDR_TECHNICAL_FAILURE,
         )
         result.primary_diagnostic_media_reference = primary_diagnostic_media_reference
@@ -384,9 +384,9 @@ def continue_pgdr_session(
 
     try:
         resumed_session = session_controller.submit_answer(pgdr_session, answer)
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 — fixed detail, never str(exc)
         return _mark_failed(
-            execution_id, detail=f"PGDR submit_answer() failed: {exc}", authority=authority,
+            execution_id, detail="PGDR submit_answer() failed.", authority=authority,
             outcome=PGDRSessionOutcome.PGDR_TECHNICAL_FAILURE,
         )
 

@@ -246,8 +246,9 @@ def _persist_vir_resolution(
                 resolution_id=resolution_result.object_id, vir_resolution_id=vir_resolution.resolution_id,
                 cpl_resolution_status=cpl_status,
             )
-    except Exception as exc:  # noqa: BLE001 — genuine CPL persistence failure
-        return _mark_failed(execution_id, detail=f"CPL persistence failure: {exc}", authority=authority,
+    except Exception:  # noqa: BLE001 — genuine CPL persistence failure
+        # Fixed detail, never str(exc): it may carry the SQL statement, its parameters (VIN, plate) or the database host.
+        return _mark_failed(execution_id, detail="CPL persistence failure.", authority=authority,
                              outcome=VIRRegistrationOutcome.CPL_PERSISTENCE_FAILURE)
 
 
