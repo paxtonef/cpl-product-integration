@@ -28,7 +28,7 @@ from app.db.engine import SessionLocal
 from tests.notice_parcours_support import GREEN_MEANING, png
 from tests.test_3a_lancement_reel import VIN, Montage
 from tests.test_3b_reception_navigateur import (  # noqa: F401  (fixtures)
-    account, browser, built_frontend, register, signed_in,
+    OPEN_NOTICE, account, browser, built_frontend, register, signed_in,
 )
 
 PROVISIONAL_VIN = "VF1XXXXXXXXXXXXXX"   # VIR simulated fixture: no model, no generation
@@ -61,7 +61,7 @@ def test_h_the_case_page_offers_no_legacy_dialogue(browser, montage):
     login, password = account("clo-h")
     context, page = signed_in(browser, montage, login, password)
     case_id = register(page)
-    page.get_by_role("button", name="Open the manufacturer notice").wait_for()
+    page.get_by_role("button", name=OPEN_NOTICE).wait_for()
     assert page.get_by_role("link", name="Start a diagnostic").count() == 0
     assert page.get_by_text("Tell us what's wrong").count() == 0
     page.goto(f"/cases/{case_id}/diagnostic")                 # typed by hand: no complaint form either
@@ -80,7 +80,7 @@ def test_a_c_f_e_j_consent_catalogue_selection_exact_passage_then_safety(browser
     page.on("request", lambda r: sent.append((r.method, r.url, r.post_data_buffer or b"")))
     case_id = STATE["case_id"]
     page.goto(f"/cases/{case_id}")
-    page.get_by_role("button", name="Open the manufacturer notice").click()
+    page.get_by_role("button", name=OPEN_NOTICE).click()
     page.wait_for_url("**/api/v1?p=*")
     page.click("#vir-continue")
     no_free_text(page)
@@ -135,17 +135,8 @@ def test_a_c_f_e_j_consent_catalogue_selection_exact_passage_then_safety(browser
 
 def test_g_identity_not_established_gives_the_safety_instructions_without_notice(browser, montage):
     context, page = signed_in(browser, montage, *account("clo-g"))
-    page.goto("/register")
-    page.get_by_role("button", name="Register").click()
-    page.get_by_label("VIN", exact=True).fill(PROVISIONAL_VIN)
-    page.get_by_label("Registration country").select_option("FR")
-    page.get_by_label("I agree that my VIN or registration number is sent to the vehicle-data providers to identify "
-                      "my vehicle").check()
-    page.get_by_role("button", name="Continue").click()
-    page.get_by_role("button", name="Continue").click()
-    page.wait_for_url("**/cases/*")
-    case_id = page.url.rsplit("/", 1)[1]
-    page.get_by_role("button", name="Open the manufacturer notice").click()
+    case_id = register(page, PROVISIONAL_VIN)
+    page.get_by_role("button", name=OPEN_NOTICE).click()
     refusal = page.get_by_test_id("notice-refusal")
     refusal.wait_for()
     assert "L'identité du véhicule n'est pas établie par VIR." in refusal.inner_text()
@@ -179,7 +170,7 @@ def test_g_no_notice_provided_at_all_gives_the_same_safety_instructions(browser,
     try:
         context, page = signed_in(browser, m, *account("clo-n"))
         register(page)
-        page.get_by_role("button", name="Open the manufacturer notice").click()
+        page.get_by_role("button", name=OPEN_NOTICE).click()
         page.get_by_test_id("notice-refusal").wait_for()
         page.get_by_role("button", name="Voir les consignes de sécurité").click()
         page.locator("#screen-sans-notice").wait_for()

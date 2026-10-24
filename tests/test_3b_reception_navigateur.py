@@ -98,6 +98,16 @@ def account(prefix: str) -> tuple[str, str]:
     return login, password
 
 
+# Frontend V1 texts (frontend/src/textes/fr.ts): the home page title (D-F01), the consent of the identification
+# form (D-F04), its single button (D-F03, A1), the case page's notice button (D-F07) and the selection's caption (W-09).
+HOME_TITLE = "Voyants du tableau de bord"
+CONSENT = ("J'accepte que le numéro d'immatriculation ou le VIN que je saisis soit utilisé pour rechercher l'identité "
+           "de mon véhicule.")
+IDENTIFY = "Lancer l'identification"
+OPEN_NOTICE = "Vérifier un voyant"
+SELECTION = "Votre sélection (pas une reconnaissance automatique) :"
+
+
 def signed_in(browser, montage, login: str, password: str):
     context = browser.new_context(ignore_https_errors=True, base_url=montage.base)
     page = context.new_page()
@@ -105,25 +115,24 @@ def signed_in(browser, montage, login: str, password: str):
     page.get_by_label("Login").fill(login)
     page.get_by_label("Password").fill(password)
     page.get_by_role("button", name="Sign in").click()
-    page.get_by_role("heading", name="Vehicle diagnostic").wait_for()
+    page.get_by_role("heading", name=HOME_TITLE).wait_for()
     return context, page
 
 
-def register(page) -> str:
+def register(page, vin: str = VIN) -> str:
+    # V1 path A (D-F03): the vehicle is added and identified on one screen, then the case is opened.
     page.goto("/register")
-    page.get_by_role("button", name="Register").click()
-    page.get_by_label("VIN", exact=True).fill(VIN)
+    page.get_by_label("VIN", exact=True).fill(vin)
     page.get_by_label("Registration country").select_option("FR")
-    page.get_by_label("I agree that my VIN or registration number is sent to the vehicle-data providers to identify "
-                      "my vehicle").check()
-    page.get_by_role("button", name="Continue").click()
+    page.get_by_label(CONSENT).check()
+    page.get_by_role("button", name=IDENTIFY).click()
     page.get_by_role("button", name="Continue").click()
     page.wait_for_url("**/cases/*")
     return page.url.rsplit("/", 1)[1]
 
 
 def parcours_to_restitution(page, entry_id: str) -> None:
-    page.get_by_role("button", name="Open the manufacturer notice").click()
+    page.get_by_role("button", name=OPEN_NOTICE).click()
     page.wait_for_url("**/api/v1?p=*")
     page.click("#vir-continue")
     page.check("#consent-box")
@@ -151,7 +160,7 @@ def test_point1_a_confirmed_result_is_announced_recorded_and_shown_with_the_case
     assert box.get_attribute("data-status") == "recorded" and "Résultat enregistré" in box.inner_text()
     assert kept_rows(case_id) == 1
     shown = confirmed_results(page, case_id)
-    assert GREEN_MEANING in shown and "Your selection, not a recognition" in shown
+    assert GREEN_MEANING in shown and SELECTION in shown
     assert page.locator("article[data-testid^='notice-result-']").count() == 1
     STATE.update(case_id=case_id, login=login, password=password)
     context.close()

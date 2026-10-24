@@ -27,7 +27,7 @@ from pgdr.adapters.manifest_notice_repository import ManifestNoticeRepository
 from tests.notice_parcours_support import SIMULATED_VEHICLE, build_notice
 from tests.test_3a_lancement_reel import Montage
 from tests.test_3b_reception_navigateur import (  # noqa: F401  (fixtures)
-    account, browser, built_frontend, register, signed_in,
+    OPEN_NOTICE, account, browser, built_frontend, register, signed_in,
 )
 
 PROVISIONAL_VIN = "VF1XXXXXXXXXXXXXX"   # VIR simulated fixture: manufacturer deduced, no model, no generation
@@ -50,7 +50,7 @@ def montage(tmp_path_factory, built_frontend):
 
 def refusal_text(page, case_id: str) -> str:
     page.goto(f"/cases/{case_id}")
-    page.get_by_role("button", name="Open the manufacturer notice").click()
+    page.get_by_role("button", name=OPEN_NOTICE).click()
     refusal = page.get_by_test_id("notice-refusal")
     refusal.wait_for()
     assert page.url.endswith(f"/cases/{case_id}")
@@ -74,16 +74,7 @@ def test_1_refusal_shows_reasons_provenance_what_to_check_and_next_action(browse
 
 def test_2_confirmed_generation_is_shown_as_confirmed_by_the_driver(browser, montage):
     context, page = signed_in(browser, montage, *account("prov-b"))
-    page.goto("/register")
-    page.get_by_role("button", name="Register").click()
-    page.get_by_label("VIN", exact=True).fill(PROVISIONAL_VIN)
-    page.get_by_label("Registration country").select_option("FR")
-    page.get_by_label("I agree that my VIN or registration number is sent to the vehicle-data providers to identify "
-                      "my vehicle").check()
-    page.get_by_role("button", name="Continue").click()
-    page.get_by_role("button", name="Continue").click()
-    page.wait_for_url("**/cases/*")
-    case_id = page.url.rsplit("/", 1)[1]
+    case_id = register(page, PROVISIONAL_VIN)
     generation = page.locator("fieldset", has=page.locator("legend", has_text="Generation"))
     generation.get_by_label("Your value for Generation").fill("II")
     generation.get_by_role("button", name="Confirm").click()
@@ -114,7 +105,7 @@ def test_3_attestation_opens_only_the_attested_vehicle(browser, montage):
 
     context, page = signed_in(browser, montage, STATE["login_a"], STATE["password_a"])
     page.goto(f"/cases/{STATE['case_a']}")
-    page.get_by_role("button", name="Open the manufacturer notice").click()
+    page.get_by_role("button", name=OPEN_NOTICE).click()
     page.wait_for_url("**/api/v1?p=*")
     vehicle = page.locator("#vir-vehicle")
     vehicle.wait_for()
