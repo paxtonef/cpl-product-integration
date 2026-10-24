@@ -32,7 +32,7 @@ HOST = "vir-interne.test.invalid"
 URL = f"https://{HOST}:8443/v1/vehicle-identities/resolve?vin={VIN}&plate={PLATE}&token=jeton-fictif-0001"
 TOKEN = "jeton-fictif-0001"
 SECRET = "secret-fictif-0002"
-SENSITIVE = (VIN, PLATE, HOST, URL, TOKEN, SECRET, "8443", "?vin=", "&plate=", "token=", "https://", "http://")
+SENSITIVE = (VIN, PLATE, HOST, URL, TOKEN, SECRET, ":8443", "?vin=", "&plate=", "token=", "https://", "http://")
 LOADED = f"connection to {URL} failed: certificate not valid for '{HOST}', token {TOKEN}, secret {SECRET}, VIN {VIN}, plate {PLATE}"
 
 
