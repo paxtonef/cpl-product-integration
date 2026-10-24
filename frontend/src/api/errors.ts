@@ -28,6 +28,11 @@ export const ApiErrorCategory = {
 
 export type ApiErrorCategoryValue = (typeof ApiErrorCategory)[keyof typeof ApiErrorCategory]
 
+// Client-side-only category, never returned by PI-05: the request got no
+// response at all (fetch rejected: network down, service unreachable). Kept
+// apart from UNEXPECTED and from a 401, which is an answer of the service.
+export const NETWORK_FAILURE_CATEGORY = 'NETWORK_FAILURE'
+
 export class ApiError extends Error {
   readonly category: string
   readonly status: number
@@ -39,6 +44,14 @@ export class ApiError extends Error {
     this.status = status
     this.extra = extra
   }
+}
+
+export function networkError(): ApiError {
+  return new ApiError(NETWORK_FAILURE_CATEGORY, 'No response from the service.', 0)
+}
+
+export function isNetworkError(err: unknown): boolean {
+  return err instanceof ApiError && err.category === NETWORK_FAILURE_CATEGORY
 }
 
 export async function toApiError(response: Response): Promise<ApiError> {

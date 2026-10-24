@@ -1,7 +1,8 @@
 import { type Page, expect } from '@playwright/test'
+import { fr } from '../../src/textes/fr'
 
-export const CONSENT_LABEL =
-  'I agree that my VIN or registration number is sent to the vehicle-data providers to identify my vehicle'
+// D-F04, consent retained provisionally by the owner (R3).
+export const CONSENT_LABEL = fr.identification.consentement
 
 // Fictitious accounts created beforehand with the operator command
 // (python -m product_integration.auth.cli create-account --password-stdin);
@@ -25,7 +26,7 @@ export async function signIn(page: Page, user: 'A' | 'B' | 'C' = 'A') {
 export async function ensureSignedIn(page: Page, user: 'A' | 'B' = 'A') {
   await page.goto('/')
   const signInHeading = page.getByRole('heading', { name: 'Sign in' })
-  const home = page.getByRole('heading', { name: 'Vehicle diagnostic' })
+  const home = page.getByRole('heading', { name: fr.global.nomApplication })
   await expect(signInHeading.or(home)).toBeVisible()
   if (await signInHeading.isVisible()) await signIn(page, user)
   await expect(home).toBeVisible()
@@ -37,7 +38,6 @@ export async function registerAndResolveVehicle(
 ): Promise<string> {
   await ensureSignedIn(page, opts.user ?? 'A')
   await page.goto('/register')
-  await page.getByRole('button', { name: 'Register' }).click()
   await expect(page.getByRole('heading', { name: 'Vehicle identity' })).toBeVisible()
 
   if (opts.registrationNumber) {
@@ -55,7 +55,7 @@ export async function registerAndResolveVehicle(
   await page.getByLabel('Registration country').selectOption('FR')
   // A plate or a VIN is looked up only with the user's explicit consent.
   await page.getByLabel(CONSENT_LABEL).check()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+$/)

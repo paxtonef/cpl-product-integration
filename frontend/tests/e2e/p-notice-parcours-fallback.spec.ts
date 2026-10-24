@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { registerAndResolveVehicle } from './helpers'
+import { fr } from '../../src/textes/fr'
 
 // P. E: the sorting transport absent (E2E_NOTICE_SORTER=absent) or failing
 // (E2E_NOTICE_SORTER=panne, the FAKE transport answering with a failure):
@@ -22,7 +23,7 @@ test('P. sorting absent or failing: the complete catalogue, explained', async ({
   const posted: string[] = []
   page.on('request', (r) => { if (r.method() === 'POST') posted.push(r.url()) })
   await registerAndResolveVehicle(page, { vin: 'VF3XXXXXXXXXXXXXX', user: 'A' })
-  await page.getByRole('button', { name: 'Open the manufacturer notice' }).click()
+  await page.getByRole('button', { name: fr.voyants.ouvrir }).click()
   await page.locator('#vir-continue').click()
   await page.locator('#consent-box').check()
   await page.locator('#consent-continue').click()

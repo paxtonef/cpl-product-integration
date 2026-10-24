@@ -25,19 +25,18 @@ test('N. consent, result with provenance, confirmation, correction, withdrawal, 
   const vin = realModeVin()
   await ensureSignedIn(page, 'A')
   await page.goto('/register')
-  await page.getByRole('button', { name: 'Register' }).click()
   await page.getByLabel('VIN', { exact: true }).fill(vin)
   await page.getByLabel('Registration country').selectOption('FR')
 
   // no lookup without consent
   const before = lookups().length
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('alert')).toHaveText(
-    'Your consent is needed before your VIN or registration number is looked up.',
+    'Votre accord est nécessaire avant toute recherche à partir du numéro d’immatriculation ou du VIN.',
   )
   expect(lookups().length).toBe(before)
   await page.getByLabel(CONSENT_LABEL).check()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+$/)
@@ -51,7 +50,8 @@ test('N. consent, result with provenance, confirmation, correction, withdrawal, 
     'These are simulated or test data: they do not come from a confirmed provider lookup.',
   )
   const fields = details.getByRole('table', { name: 'Identified characteristics' })
-  await expect(fields.getByRole('row', { name: /^Manufacturer/ })).toContainText('provider-vincario-vin')
+  await expect(fields.getByRole('row', { name: /^Manufacturer/ })).toContainText('fournisseur')
+  await expect(fields.getByRole('row', { name: /^Manufacturer/ }).getByTestId('source-ids')).toContainText('provider-vincario-vin')
   await expect(fields.getByRole('row', { name: /^Model year/ })).toContainText('2019')
   await expect(page.locator('body')).not.toContainText(vin)
 
@@ -89,12 +89,11 @@ test('N. a plate shows the providers’ descriptive information apart from the i
   if (!plate) throw new Error('E2E_REAL_MODE_PLATE is not set (run against the real-mode assembly)')
   await ensureSignedIn(page, 'A')
   await page.goto('/register')
-  await page.getByRole('button', { name: 'Register' }).click()
   await page.getByLabel("Registration number (if you don't have the VIN)").fill(plate)
   await page.getByLabel('Registration country').selectOption('FR')
   await page.getByLabel(CONSENT_LABEL).check()
   const before = lookups().length
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: "Lancer l'identification" }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/cases\/[0-9a-f-]+$/)
   const afterLookup = lookups()

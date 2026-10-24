@@ -4,8 +4,8 @@ import type { CaseHistoryResponse } from '../api/types'
 export function CaseHistoryView({ history }: { history: CaseHistoryResponse }) {
   return (
     <section aria-label="Case history">
+      {/* The CPL case status stays in the data (history.case_status), not shown (D-F05). */}
       <h1>Case history</h1>
-      <p>Case status: {history.case_status}</p>
       <ul>
         {history.executions.map((execution) => (
           <li key={execution.execution_id}>

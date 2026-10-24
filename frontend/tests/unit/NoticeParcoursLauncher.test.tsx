@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '../../src/api/client'
 import { ApiError } from '../../src/api/errors'
 import { NoticeParcoursLauncher } from '../../src/components/NoticeParcoursLauncher'
+import { fr } from '../../src/textes/fr'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -11,7 +12,7 @@ describe('NoticeParcoursLauncher', () => {
     vi.spyOn(apiClient, 'openNoticeParcours').mockResolvedValue({ status: 'opened', page: '/v1?p=V1-abc' })
     const go = vi.fn()
     render(<NoticeParcoursLauncher caseId="case-1" go={go} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open the manufacturer notice' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.voyants.ouvrir }))
     await waitFor(() => expect(go).toHaveBeenCalledWith('/api/v1?p=V1-abc'))
     expect(apiClient.openNoticeParcours).toHaveBeenCalledWith('case-1')
   })
@@ -22,10 +23,10 @@ describe('NoticeParcoursLauncher', () => {
     })
     const go = vi.fn()
     render(<NoticeParcoursLauncher caseId="case-1" go={go} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open the manufacturer notice' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.voyants.ouvrir }))
     expect(await screen.findByTestId('notice-refusal')).toHaveTextContent("L'identité du véhicule n'est pas établie par VIR.")
     expect(go).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Open the manufacturer notice' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: fr.voyants.ouvrir })).toBeEnabled()
   })
 
   it('shows the reasons, the provenance of each key, what remains to check and the next action', async () => {
@@ -44,7 +45,7 @@ describe('NoticeParcoursLauncher', () => {
     })
     const go = vi.fn()
     render(<NoticeParcoursLauncher caseId="case-1" go={go} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open the manufacturer notice' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.voyants.ouvrir }))
     const refusal = await screen.findByTestId('notice-refusal')
     expect(refusal).toHaveTextContent("L'applicabilité de la notice à ce véhicule n'est pas confirmée.")
     expect(screen.getByTestId('notice-refusal-identity')).toHaveTextContent(
@@ -63,7 +64,7 @@ describe('NoticeParcoursLauncher', () => {
     })
     const go = vi.fn()
     render(<NoticeParcoursLauncher caseId="case-1" go={go} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open the manufacturer notice' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.voyants.ouvrir }))
     await screen.findByTestId('notice-refusal')
     expect(go).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Voir les consignes de sécurité' }))
@@ -76,7 +77,7 @@ describe('NoticeParcoursLauncher', () => {
     )
     const go = vi.fn()
     render(<NoticeParcoursLauncher caseId="case-1" go={go} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open the manufacturer notice' }))
+    fireEvent.click(screen.getByRole('button', { name: fr.voyants.ouvrir }))
     expect(await screen.findByText('The diagnostic service is temporarily unavailable. Please try again.')).toBeVisible()
     expect(go).not.toHaveBeenCalled()
   })
@@ -107,17 +108,50 @@ describe('NoticeParcoursLauncher — recorded results (bloc 3A)', () => {
     render(<NoticeParcoursLauncher caseId="case-1" go={vi.fn()} />)
     const kept = await screen.findByTestId('notice-result-rec-1')
     expect(kept).toHaveTextContent('FICTIVE OWNER HANDBOOK — Fictive edition 1')
-    expect(kept).toHaveTextContent('Your selection, not a recognition: FICTIVE LAMPS ON')
+    expect(kept).toHaveTextContent('Votre sélection (pas une reconnaissance automatique) : FICTIVE LAMPS ON')
     expect(kept).toHaveTextContent('The fictive green light shows the lamps.')
     expect(kept).toHaveTextContent("ce n'est pas une reconnaissance du voyant")
     expect(apiClient.getNoticeResults).toHaveBeenCalledWith('case-1')
     expect(apiClient.openNoticeParcours).not.toHaveBeenCalled()
   })
 
-  it('says that opening the notice starts a new parcours, never a resumed one', async () => {
+  it('says that each check starts again from the beginning, never a resumed one', async () => {
     vi.spyOn(apiClient, 'getNoticeResults').mockResolvedValue({ case_id: 'case-1', results: [] })
     render(<NoticeParcoursLauncher caseId="case-1" go={vi.fn()} />)
-    expect(await screen.findByText(/starts a new parcours/)).toBeVisible()
-    expect(screen.queryByText(/resum/i)).toBeNull()
+    expect(await screen.findByText(fr.voyants.nouveauParcours)).toBeVisible()
+    expect(screen.queryByText(/resum|reprend/i)).toBeNull()
+  })
+
+  // BF-11 (D-F09): the notice fingerprint is kept, in a folded detail, not in the main view.
+  it('keeps the notice fingerprint out of the main view, in a folded detail', async () => {
+    vi.spyOn(apiClient, 'getNoticeResults').mockResolvedValue({ case_id: 'case-1', results: [record] })
+    render(<NoticeParcoursLauncher caseId="case-1" go={vi.fn()} />)
+    const kept = await screen.findByTestId('notice-result-rec-1')
+    expect(kept).toHaveTextContent('Notice : FICTIVE OWNER HANDBOOK — Fictive edition 1')
+    const main = kept.cloneNode(true) as HTMLElement
+    main.querySelectorAll('details').forEach((d) => d.remove())
+    expect(main.textContent).not.toContain('abcdef012345')
+    expect(main.textContent).not.toMatch(/fingerprint|empreinte/i)
+    const details = screen.getByTestId('notice-result-details')
+    expect(details).not.toHaveAttribute('open')
+    expect(details).toHaveTextContent('Empreinte : abcdef012345')
+    expect(screen.getByText('Empreinte : abcdef012345')).not.toBeVisible()
+    fireEvent.click(screen.getByText(fr.vehicule.detailsTechniques))
+    await waitFor(() => expect(details).toHaveAttribute('open'))
+  })
+})
+
+// BF-10 (D-F07): « Vérifier un voyant » as the main button; nothing about a photo, proposed images, or an
+// automatic recognition before PGDR's own page.
+describe('NoticeParcoursLauncher — check a warning light', () => {
+  it('offers « Vérifier un voyant » and says nothing of a photo or of proposed images', async () => {
+    vi.spyOn(apiClient, 'getNoticeResults').mockResolvedValue({ case_id: 'case-1', results: [] })
+    render(<NoticeParcoursLauncher caseId="case-1" go={vi.fn()} />)
+    const section = screen.getByRole('region', { name: 'Warning lights' })
+    expect(within(section).getByRole('button', { name: 'Vérifier un voyant' })).toBeEnabled()
+    expect(within(section).queryByRole('button', { name: /notice/i })).toBeNull()
+    expect(section).toHaveTextContent(fr.voyants.explication)
+    expect(section.textContent).not.toMatch(/photo|images? propos|reconnaissance automatique|proposed/i)
+    await screen.findByText(fr.voyants.nouveauParcours)
   })
 })

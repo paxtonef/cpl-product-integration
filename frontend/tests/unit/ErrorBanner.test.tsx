@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ErrorBanner } from '../../src/components/ErrorBanner'
-import { ApiError } from '../../src/api/errors'
+import { ApiError, networkError } from '../../src/api/errors'
+import { fr } from '../../src/textes/fr'
 
 describe('ErrorBanner', () => {
   it('renders a distinct message per error category', () => {
@@ -30,10 +31,23 @@ describe('ErrorBanner', () => {
     expect(alert).not.toHaveTextContent(/temporarily unavailable/i)
   })
 
+  it('shows the French missing-consent message for CONSENT_REQUIRED, never the raw backend text (A3, E-14)', () => {
+    render(<ErrorBanner error={new ApiError('CONSENT_REQUIRED', 'raw backend detail', 422)} />)
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent(fr.validation.consentementManquant)
+    expect(alert).not.toHaveTextContent(/raw backend detail|consent is needed/i)
+  })
+
   it('says a photo past its conservation period is no longer kept (conservation)', () => {
     render(<ErrorBanner error={new ApiError('MEDIA_NOT_KEPT', 'raw backend detail', 410)} />)
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent(/photo is no longer kept/i)
     expect(alert).not.toHaveTextContent(/raw backend detail|something went wrong/i)
+  })
+
+  it('shows C-RES-1 for a network failure recognised by the client (BF-13)', () => {
+    render(<ErrorBanner error={networkError()} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Connexion au service impossible. Vérifiez votre connexion Internet, puis réessayez.')
   })
 })

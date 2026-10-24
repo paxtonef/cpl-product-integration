@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { credentials, registerAndResolveVehicle, signIn } from './helpers'
+import { fr } from '../../src/textes/fr'
 
 // M. Password change by the signed-in user (account C, used by this spec
 // only): the current password is required, every session ends on success,
@@ -12,7 +13,7 @@ test('M. a user changes their password and keeps their account', async ({ page, 
 
   const caseId = await registerAndResolveVehicle(page, { user: 'C' })
   await page.goto('/')
-  const caseLink = page.getByRole('link', { name: new RegExp(`Case ${caseId.slice(0, 8)}`) })
+  const caseLink = page.locator(`a[href="/cases/${caseId}"]`)
   await expect(caseLink).toBeVisible()
 
   const other = await browser.newContext()
@@ -51,8 +52,8 @@ test('M. a user changes their password and keeps their account', async ({ page, 
   await expect(page.getByRole('alert')).toHaveText('Invalid login or password.')
   await page.getByLabel('Password').fill(newPassword)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Vehicle diagnostic' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: fr.global.nomApplication })).toBeVisible()
   await expect(caseLink).toBeVisible()
   await caseLink.click()
-  await expect(page.getByRole('heading', { name: 'Vehicle identity resolved' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: fr.dossier.titre })).toBeVisible()
 })
