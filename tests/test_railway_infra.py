@@ -11,6 +11,7 @@ Fictitious data, temporary databases and directories only; the periods are test 
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import os
@@ -19,6 +20,7 @@ import tarfile
 from pathlib import Path
 
 from tests import conservation_support as cs
+from tests.conftest import make_vin_request
 from tests.test_3a_lancement_reel import Montage
 from tests.test_conservation_sauvegardes import REPO, base_env, fresh_database, media, query, tree, vir_db
 from tests.test_railway_proxy import _proxy_env, _start_proxy
@@ -209,3 +211,27 @@ def test_a_restoration_interrupted_before_the_data_is_never_finished_nor_reopene
                     {**target_env, "VIR_SERVICE_TOKEN": "fictive", "PGDR_IDENTITY_HANDOFF_TOKEN": "fictive",
                      "PI_LOGIN_THROTTLE_SECRET": "fictive-throttle-" + "x" * 32}, timeout=30)
     assert launch.returncode == 2 and "démarrage refusé" in launch.stderr
+
+
+async def test_a_restoration_with_another_vir_key_stops_with_a_message_and_stays_closed(tmp_path, vir_client,
+                                                                                          vir_isolated_store):
+    await vir_client.resolve(make_vin_request())                 # one encrypted row in the VIR store
+    media(tmp_path / "media")
+    env = base_env(tmp_path, VIR_DATABASE_PATH=vir_isolated_store.database_path)
+    src = _backup(tmp_path, env)
+    target = tmp_path / "cible"
+    target.mkdir()
+    other_key = base64.urlsafe_b64encode(os.urandom(32)).decode()
+    target_env = base_env(target, PREFIX=env["PREFIX"], DATABASE_URL=fresh_database("pi_infra_autre_cle"),
+                          SOURCE=str(src), VIR_RETENTION_DAYS=cs.TEST_DAYS, VIR_DATA_ENCRYPTION_KEY=other_key,
+                          **cs.policy_env())
+    r = cs.run(["bash", str(REPO / "deploy" / "restaurer.sh")], target_env)
+    lock = target / "montage" / "RESTAURATION_A_PURGER"
+    out = r.stdout + r.stderr
+    assert r.returncode == 1 and "VIR_DATA_ENCRYPTION_KEY différente" in r.stderr and lock.exists(), out
+    assert other_key not in out and os.environ["VIR_DATA_ENCRYPTION_KEY"] not in out
+    assert cs.run(["bash", str(REPO / "deploy" / "finir_restauration.sh")], target_env).returncode == 1
+    # the same key restores it (the key is never in the backup: it must be kept apart for any restoration)
+    same = cs.run(["bash", str(REPO / "deploy" / "restaurer.sh")],
+                  {**target_env, "VIR_DATA_ENCRYPTION_KEY": os.environ["VIR_DATA_ENCRYPTION_KEY"]})
+    assert same.returncode == 0 and not lock.exists(), same.stdout + same.stderr

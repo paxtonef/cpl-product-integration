@@ -37,7 +37,10 @@ with open(os.open(path + ".MANIFESTE", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o4
              f"fichier={os.path.basename(path)}\ntaille={os.path.getsize(path)}\nsha256={digest}\n")
 PY
 fi
-"$PREFIX/venv/bin/vir" check-storage >/dev/null
+"$PREFIX/venv/bin/vir" check-storage >/dev/null || {
+  echo "Base VIR restaurée mais inutilisable (vir check-storage : intégrité, ou VIR_DATA_ENCRYPTION_KEY différente de celle de la sauvegarde) : service fermé ($lock conservé)." >&2
+  exit 1
+}
 if [ -d "$PI05_MEDIA_STORAGE_DIR" ]; then
   aside="$PI05_MEDIA_STORAGE_DIR.avant-restauration-$(date -u +%Y%m%dT%H%M%SZ)"
   mv "$PI05_MEDIA_STORAGE_DIR" "$aside"
