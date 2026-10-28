@@ -116,6 +116,7 @@ class TestB15ResolverAdapter:
 
 
 class TestB15EndToEnd:
+    @pytest.mark.legacy_dialogue
     def test_ac01_ac02_ac03_real_upload_stores_and_returns_media_id(self):
         """B1.5-AC01/AC02/AC03: a real image can be uploaded through the
         product boundary, the system stores it, and the upload returns an
@@ -127,6 +128,7 @@ class TestB15EndToEnd:
         assert len(media_id) == 32
         assert all(c in "0123456789abcdef" for c in media_id)
 
+    @pytest.mark.legacy_dialogue
     def test_ac04_media_id_accepted_by_existing_diagnostic_transport(self):
         """B1.5-AC04: the reference is accepted by the existing Primary
         Diagnostic Media transport (Block B1, unmodified)."""
@@ -142,6 +144,7 @@ class TestB15EndToEnd:
         assert resp.status_code in (200, 201), resp.text
         assert resp.json()["primary_diagnostic_media_reference"] == media_id
 
+    @pytest.mark.legacy_dialogue
     def test_ac05_resolver_resolves_same_content_as_uploaded(self):
         """B1.5-AC05: the resolver can resolve that reference to the same
         actual media content -- real HTTP upload, then real resolution,
@@ -158,12 +161,14 @@ class TestB15EndToEnd:
         resolved = resolver.resolve(media_id)
         assert hashlib.sha256(resolved.content).hexdigest() == original_hash
 
+    @pytest.mark.legacy_dialogue
     def test_ac08_rejects_unsupported_media_type_via_real_http(self):
         """B1.5-AC08: unsupported media is rejected."""
         with live_client(BASE_URL) as client:
             resp = client.post("/media", files={"file": ("d.txt", b"not an image", "text/plain")})
         assert resp.status_code == 422
 
+    @pytest.mark.legacy_dialogue
     def test_ac08_rejects_empty_upload_via_real_http(self):
         with live_client(BASE_URL) as client:
             resp = client.post("/media", files={"file": ("d.jpg", b"", "image/jpeg")})
@@ -188,6 +193,7 @@ class TestB15EndToEnd:
             assert "submit_answer" not in source
             assert "media_upload" not in source.lower() or "Q-EVI" not in source
 
+    @pytest.mark.legacy_dialogue
     def test_ac11_existing_text_only_path_still_works(self):
         """B1.5-AC11: existing text diagnostic path remains operational."""
         case_id = _register_and_resolve()
@@ -198,6 +204,7 @@ class TestB15EndToEnd:
             )
         assert resp.status_code in (200, 201), resp.text
 
+    @pytest.mark.legacy_dialogue
     def test_ac12_reference_not_uploaded_by_the_user_is_refused(self):
         """B1.5-AC12, superseded by the preparation for production (block 3):
         an arbitrary reference string that did not come from this user's own

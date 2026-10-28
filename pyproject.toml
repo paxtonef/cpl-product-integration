@@ -19,10 +19,22 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# Two campaigns (PostgreSQL environment as in tests/conftest.py):
+#   V1 validation suite (default, self-contained, no service to start beforehand):
+#     python -m pytest
+#   Legacy-dialogue compatibility campaign (the 14 tests marked legacy_dialogue). Prerequisite: a PI-05
+#   assembly with the legacy dialogue, started beforehand on 127.0.0.1:8000 (VIR 8001, PGDR 8002) by
+#   scripts/lancer_montage.sh, non-production mode, PI_DIALOGUE_HISTORIQUE=1, same DATABASE_URL:
+#     python -m pytest -m legacy_dialogue
+#   Both together (485 tests): python -m pytest -m "legacy_dialogue or not legacy_dialogue"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"
+addopts = ["-m", "not legacy_dialogue"]
+markers = [
+    "legacy_dialogue: needs the legacy-dialogue PI-05 service on 127.0.0.1:8000 (compatibility campaign, deselected by default)",
+]
 
 [build-system]
 requires = ["setuptools>=68"]

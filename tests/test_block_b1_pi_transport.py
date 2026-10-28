@@ -6,6 +6,7 @@ final report rather than as a single test function.
 import uuid
 
 import httpx
+import pytest
 
 BASE_URL = "http://127.0.0.1:8000"
 
@@ -37,6 +38,7 @@ def _register_and_resolve() -> str:
 
 
 class TestB1PITransport:
+    @pytest.mark.legacy_dialogue
     def test_b1_ac06_pi_to_pgdr_typed_primary_media_input(self):
         """B1-AC06: PI API -> PI orchestration -> PI PGDR adapter -> PGDR
         typed primary-media input, confirmed via the real, running PGDR
@@ -102,6 +104,7 @@ class TestB1PITransport:
         assert "PrimaryDiagnosticMedia(" in source
         assert "primary_diagnostic_media=" in source
 
+    @pytest.mark.legacy_dialogue
     def test_b1_ac07_existing_text_only_path_preserved(self):
         """B1-AC07: existing text-only diagnostic behaviour continues to
         work, unaffected by the new typed media contract."""

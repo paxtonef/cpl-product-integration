@@ -45,6 +45,7 @@ def _register_and_resolve() -> str:
 
 
 class TestBlockAAcceptance:
+    @pytest.mark.legacy_dialogue
     def test_1_diagnostic_starts_with_media_reference_only_no_complaint_text(self):
         """AC1: starting a diagnostic with ONLY a primary diagnostic media
         reference (no complaint_text) succeeds at the API level."""
@@ -56,6 +57,7 @@ class TestBlockAAcceptance:
             )
         assert response.status_code in (200, 201), response.text
 
+    @pytest.mark.legacy_dialogue
     def test_2_existing_text_only_path_unchanged(self):
         """AC2: the existing text-only diagnostic path remains unaffected."""
         case_id = _register_and_resolve()
@@ -66,6 +68,7 @@ class TestBlockAAcceptance:
             )
         assert response.status_code in (200, 201), response.text
 
+    @pytest.mark.legacy_dialogue
     def test_3_neither_text_nor_media_is_rejected(self):
         """AC3 (validation boundary): omitting both fields is rejected,
         never silently accepted as an empty diagnostic."""
@@ -74,6 +77,7 @@ class TestBlockAAcceptance:
             response = client.post(f"/cases/{case_id}/diagnostics", json={})
         assert response.status_code == 422
 
+    @pytest.mark.legacy_dialogue
     def test_4_media_reference_reaches_explicit_diagnostic_input_boundary(self):
         """AC4 (REPAIRED — the corrected Block A stop condition): the
         primary diagnostic media reference reaches the PGDR boundary as an
@@ -95,6 +99,7 @@ class TestBlockAAcceptance:
         body = response.json()
         assert body["primary_diagnostic_media_reference"] == ref
 
+    @pytest.mark.legacy_dialogue
     def test_4b_execution_purpose_no_longer_carries_the_media_reference(self):
         """Explicit negative proof of the repair: execution_purpose (the
         governance/audit-trail field) does NOT contain the media
