@@ -1,0 +1,188 @@
+"""Railway 3 — the read-only verifications of the infrastructure reception.
+
+deploy/verifier_sauvegarde.sh checks a backup of deploy/sauvegarder.sh (manifest, checksums, archives readable)
+before an external transfer and on a copy brought back before a restoration; it changes nothing. A backup is
+restored on an isolated target (another database, other directories) and the result checked.
+deploy/railway/verifier_service.sh is the reception check of a running service, here against the real
+scripts/lancer_montage.sh in proxy mode on the loopback: the real VIR mode is required, a secret is never
+printed, and the launcher keeps its behaviour (an absent mode still starts VIR simulated: reported, not fixed).
+
+Fictitious data, temporary databases and directories only; the periods are test values, never approved.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import os
+import shutil
+import tarfile
+from pathlib import Path
+
+from tests import conservation_support as cs
+from tests.test_3a_lancement_reel import Montage
+from tests.test_conservation_sauvegardes import REPO, base_env, fresh_database, media, query, tree, vir_db
+from tests.test_railway_proxy import _proxy_env, _start_proxy
+
+VERIFY_BACKUP = ["bash", str(REPO / "deploy" / "verifier_sauvegarde.sh")]
+VERIFY_SERVICE = ["bash", str(REPO / "deploy" / "railway" / "verifier_service.sh")]
+
+
+def _backup(tmp: Path, env: dict) -> Path:
+    r = cs.run(["bash", str(REPO / "deploy" / "sauvegarder.sh")], env)
+    assert r.returncode == 0, r.stderr
+    return Path(r.stdout.strip().split("Sauvegarde : ", 1)[1])
+
+
+def _copy(source: Path, dest: Path) -> Path:
+    shutil.copytree(source, dest)
+    for p in [dest, *dest.iterdir()]:
+        os.chmod(p, 0o700 if p.is_dir() else 0o600)
+    return dest
+
+
+def _resum(d: Path) -> None:
+    lines = [f"{hashlib.sha256((d / n).read_bytes()).hexdigest()}  {n}" for n in ("postgresql.dump", "vir.db", "medias.tar")]
+    (d / "SHA256SUMS").write_text("\n".join(lines) + "\n")
+
+
+def test_a_fresh_backup_is_verified_without_change_and_each_alteration_is_refused(tmp_path):
+    vir_db(tmp_path / "vir.db")
+    media(tmp_path / "media")
+    env = base_env(tmp_path)
+    src = _backup(tmp_path, env)
+    before = tree(src)
+    r = cs.run(VERIFY_BACKUP, {**env, "SOURCE": str(src)})
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Sauvegarde vérifiée" in r.stdout and "schémas cpl, automotive, pi_auth" in r.stdout
+    assert "medias.tar lisible : 2 fichiers" in r.stdout and "SQLite intègre" in r.stdout
+    assert os.environ["VIR_DATA_ENCRYPTION_KEY"] not in r.stdout + r.stderr
+    assert tree(src) == before                                    # read-only
+
+    altered = _copy(src, tmp_path / "alteree")
+    with open(altered / "medias.tar", "ab") as fh:
+        fh.write(b"\0")
+    missing = _copy(src, tmp_path / "incomplete")
+    (missing / "vir.db").unlink()
+    extra = _copy(src, tmp_path / "en-trop")
+    (extra / "cle.key").write_text("fictive")
+    bad_dump = _copy(src, tmp_path / "dump-illisible")
+    (bad_dump / "postgresql.dump").write_bytes(b"not a dump")
+    _resum(bad_dump)
+    unsafe = _copy(src, tmp_path / "medias-dangereux")
+    with tarfile.open(unsafe / "medias.tar", "w") as tar:
+        info = tarfile.TarInfo("../hors.png")
+        info.size = 3
+        tar.addfile(info, io.BytesIO(b"png"))
+    _resum(unsafe)
+    no_manifest = _copy(src, tmp_path / "sans-manifeste")
+    (no_manifest / "MANIFESTE").unlink()
+    for d, message in [(altered, "medias.tar altéré"), (missing, "manquants : vir.db"), (extra, "en trop : cle.key"),
+                       (bad_dump, "illisible par pg_restore"), (unsafe, "entrées refusées"),
+                       (no_manifest, "MANIFESTE absent")]:
+        r = cs.run(VERIFY_BACKUP, {**env, "SOURCE": str(d)})
+        assert r.returncode == 1 and message in r.stdout and "NON vérifiée" in r.stdout, (d.name, r.stdout + r.stderr)
+    assert cs.run(VERIFY_BACKUP, {k: v for k, v in env.items() if k != "SOURCE"}).returncode == 2
+
+
+def test_a_backup_brought_back_restores_on_an_isolated_target_and_the_result_is_checked(tmp_path):
+    vir_db(tmp_path / "vir.db")
+    media(tmp_path / "media")
+    env = base_env(tmp_path)
+    source_url = os.environ["DATABASE_URL"]
+    counts = "SELECT (SELECT count(*) FROM cpl.cases), (SELECT count(*) FROM pi_auth.credentials)"
+    source_before = query(source_url, counts)[0]
+    src = _backup(tmp_path, env)
+    # the external transfer is not tried: a copy outside the backup root stands for the copy brought back
+    back = _copy(src, tmp_path / "rapatriee" / src.name)
+    assert cs.run(VERIFY_BACKUP, {**env, "SOURCE": str(back)}).returncode == 0
+
+    target = tmp_path / "cible"
+    target.mkdir()
+    target_url = fresh_database("pi_infra_cible")
+    target_env = base_env(target, PREFIX=env["PREFIX"], DATABASE_URL=target_url, SOURCE=str(back),
+                          VIR_RETENTION_DAYS=cs.TEST_DAYS, **cs.policy_env())
+    r = cs.run(["bash", str(REPO / "deploy" / "restaurer.sh")], target_env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not (target / "montage" / "RESTAURATION_A_PURGER").exists()
+    # result: schema at head, the same cases and accounts (cases kept without limit here), sessions revoked,
+    # VIR storage checked by restaurer.sh, media byte for byte; the source is untouched
+    assert query(target_url, "SELECT version_num FROM public.alembic_version")[0][0] == "031"
+    assert query(target_url, counts)[0] == source_before
+    assert query(target_url, "SELECT count(*) FROM pi_auth.web_sessions")[0][0] == 0
+    assert cs.run([str(Path(env["PREFIX"]) / "venv" / "bin" / "vir"), "check-storage"],
+                  target_env).returncode == 0
+    assert tree(target / "media") == tree(tmp_path / "media")
+    assert query(source_url, counts)[0] == source_before
+
+
+def _service_env(m: Montage, root: Path, **changes) -> None:
+    """The service variables of deploy/railway/variables.exemple, test values, and the volume layout of
+    deploy/railway/demarrer.sh (directories 0700)."""
+    prefix = cs.make_prefix(root)
+    (prefix / "COMPOSITION.installee").write_text("PI_COMMIT=essai\nVIR_COMMIT=essai\nPGDR_COMMIT=essai\n"
+                                                  "CPL_COMMIT=essai\n")
+    external = root / "envoi_externe_fictif.sh"
+    external.write_text("#!/bin/sh\nexit 0\n")
+    external.chmod(0o700)
+    for d in ("media", "montage", "sauvegardes", "verrous"):
+        (root / d).mkdir(exist_ok=True)
+    for d in (root, root / "media", root / "montage", root / "sauvegardes", root / "verrous"):
+        d.chmod(0o700)
+    _proxy_env(m, VIR_PROVIDER_MODE="real", PI_DIALOGUE_HISTORIQUE=None)
+    m.env.update({"PREFIX": str(prefix), "CPL_DONNEES": str(root), "SAUVEGARDES_DIR": str(root / "sauvegardes"),
+                  "VIR_RETENTION_DAYS": "30", "RAILWAY_DEPLOYMENT_DRAINING_SECONDS": "15",
+                  "SAUVEGARDE_EXTERNE_SCRIPT": str(external), **cs.policy_env()})
+    for name, value in changes.items():
+        if value is None:
+            m.env.pop(name, None)
+        else:
+            m.env[name] = value
+
+
+def _secret_values(m: Montage) -> list[str]:
+    return [m.env[n] for n in ("VIR_SERVICE_TOKEN", "VIR_DATA_ENCRYPTION_KEY", "PGDR_IDENTITY_HANDOFF_TOKEN",
+                               "PI_LOGIN_THROTTLE_SECRET", "DATABASE_URL")]
+
+
+def test_the_reception_check_passes_on_a_real_mode_service_and_prints_no_secret(tmp_path):
+    m = Montage(tmp_path)
+    _service_env(m, tmp_path)
+    _start_proxy(m)
+    try:
+        r = cs.run(VERIFY_SERVICE, m.env, timeout=120)
+    finally:
+        m.stop()
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert "BLOQUANT  " not in r.stdout
+    for line in ("OK        VIR_PROVIDER_MODE=real", "OK        VIR /health : provider_mode real",
+                 "OK        PI /health : ok", "OK        PGDR /health : répond", "OK        migrations CPL à la tête",
+                 "OK        schéma pi_auth présent", "OK        politique de conservation complète"):
+        assert line in r.stdout, out
+    # on the loopback of this test: no private-network host, and the volume is not a mount point here
+    assert "ATTENTION DATABASE_URL" in r.stdout
+    assert "aucun adaptateur VIR réel activé" in r.stdout
+    for value in _secret_values(m):
+        assert value not in out
+    assert m.proc.returncode == 0
+
+
+def test_the_reception_check_reports_the_silent_simulated_fallback_and_forbidden_settings(tmp_path):
+    m = Montage(tmp_path)
+    _service_env(m, tmp_path, VIR_PROVIDER_MODE=None, SAUVEGARDE_EXTERNE_SCRIPT=None,
+                 PI_CONSERVATION_DOSSIERS_JOURS=None, RAILWAY_DEPLOYMENT_DRAINING_SECONDS=None)
+    _start_proxy(m)                                    # the launcher still starts: VIR simulated (unchanged)
+    try:
+        assert "(simulated)" in (tmp_path / "montage.out").read_text()
+        r = cs.run(VERIFY_SERVICE, {**m.env, "PI_DIALOGUE_HISTORIQUE": "1"}, timeout=120)
+    finally:
+        m.stop()
+    out = r.stdout + r.stderr
+    assert r.returncode == 1, out
+    for line in ("BLOQUANT  VIR_PROVIDER_MODE absente ou vide", "BLOQUANT  VIR /health : provider_mode simulated",
+                 "BLOQUANT  PI_DIALOGUE_HISTORIQUE posée", "BLOQUANT  politique de conservation incomplète",
+                 "BLOQUANT  SAUVEGARDE_EXTERNE_SCRIPT absent", "BLOQUANT  RAILWAY_DEPLOYMENT_DRAINING_SECONDS absente"):
+        assert line in r.stdout, out
+    assert "ouverture publique impossible" in r.stdout
+    for value in _secret_values(m):
+        assert value not in out
