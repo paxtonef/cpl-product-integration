@@ -10,6 +10,8 @@ deploy/railway/demarrer.sh, the entry point of the production image, refuses to 
 exactly real (absent, empty, simulated or anything else: code 2, nothing started, nothing written under /data).
 Given arguments (a pre-deploy command passed to it rather than replacing it), it runs only taches.sh <task>, with
 taches.sh's code, without volume nor launcher; any other command is refused (code 2) and nothing is run.
+K8: taches.sh sauvegarde and restaurer refuse (code 5) before any write, task lock included, unless the major
+versions of the server, pg_dump and pg_restore actually run are equal; verifier_service.sh reports it BLOQUANT.
 
 Fictitious data, temporary databases and directories only; the periods are test values, never approved.
 """
@@ -166,7 +168,8 @@ def test_the_reception_check_passes_on_a_real_mode_service_and_prints_no_secret(
     assert "BLOQUANT  " not in r.stdout
     for line in ("OK        VIR_PROVIDER_MODE=real", "OK        VIR /health : provider_mode real",
                  "OK        PI /health : ok", "OK        PGDR /health : répond", "OK        migrations CPL à la tête",
-                 "OK        schéma pi_auth présent", "OK        politique de conservation complète"):
+                 "OK        schéma pi_auth présent", "OK        politique de conservation complète",
+                 "OK        Versions majeures PostgreSQL égales (serveur 16, pg_dump 16, pg_restore 16)"):
         assert line in r.stdout, out
     # on the loopback of this test: no private-network host, and the volume is not a mount point here
     assert "ATTENTION DATABASE_URL" in r.stdout
@@ -398,3 +401,162 @@ def test_a_failed_pre_deploy_migration_fails_the_entry_point(tmp_path, command):
     out = r.stdout + r.stderr
     assert r.returncode != 0 and "031 (head)" not in out, out
     assert not started.exists() and not absent.exists()
+
+
+# K8, automatic check (deploy/railway/versions_postgresql.sh): the major versions of the server actually connected
+# and of the pg_dump and pg_restore actually run must be equal, checked by taches.sh before any write of a backup
+# or a restoration (the task lock included) and by verifier_service.sh as a BLOQUANT line. psql, pg_dump and
+# pg_restore are doubles here (no server is asked): each one records its call and whether the task lock exists.
+VERSIONS_CHECK = REPO / "deploy" / "railway" / "versions_postgresql.sh"
+FAIL, ABSENT = "échec", "absent"
+_PASSWORD = "fictif-mdp-k8b"
+
+
+def _pg_doubles(bindir: Path, journal: Path, lock: Path, server: str, dump: str, restore: str) -> None:
+    """psql answers show server_version with `server`, pg_dump and pg_restore answer --version with `dump` and
+    `restore`; FAIL: code 2 and no answer; ABSENT: no such command in the PATH."""
+    bindir.mkdir(parents=True, exist_ok=True)
+    for name, answer in (("psql", server), ("pg_dump", dump), ("pg_restore", restore)):
+        if answer == ABSENT:
+            continue
+        reply = "exit 2" if answer == FAIL else f"printf '%s\\n' '{answer}'"
+        (bindir / name).write_text(f'#!/bin/sh\nfor a; do last="$a"; done\n'
+                                   f'if [ -e "{lock}" ]; then v=oui; else v=non; fi\n'
+                                   f'echo "{name}|$last|verrou=$v" >> "{journal}"\n{reply}\n')
+    (bindir / "flock").write_text("#!/bin/sh\nexit 0\n")             # util-linux, absent from macOS
+    for f in bindir.iterdir():
+        f.chmod(0o755)
+    (bindir / "bash").symlink_to(shutil.which("bash"))
+
+
+def _tasks_env(tmp: Path, server: str, dump: str, restore: str, doubles: bool = False) -> tuple[dict, Path, Path]:
+    """taches.sh outside a container: a volume with an earlier backup and a montage directory, the real deploy/
+    (or, with doubles, sauvegarder.sh, restaurer.sh and verifier_sauvegarde.sh recording the lock state), a PATH
+    holding only the doubles and the system tools, a fictitious database password."""
+    data = tmp / "data"
+    for d in ("verrous", "sauvegardes/pi-sauvegarde-ancienne", "montage", "medias", "vir"):
+        (data / d).mkdir(parents=True)
+    (data / "sauvegardes" / "pi-sauvegarde-ancienne" / "MANIFESTE").write_text("format=pi-sauvegarde-1\n")
+    (data / "montage" / "etat").write_text("avant\n")
+    journal, lock = tmp / "journal", data / "verrous" / "taches.lock"
+    _pg_doubles(tmp / "bin", journal, lock, server, dump, restore)
+    prefix = cs.make_prefix(tmp)
+    deploy = prefix / "src" / "pi" / "deploy"
+    if doubles:
+        (deploy / "railway").mkdir(parents=True)
+        for name in ("taches.sh", "versions_postgresql.sh"):
+            (deploy / "railway" / name).symlink_to(REPO / "deploy" / "railway" / name)
+        for name in ("sauvegarder", "restaurer"):
+            (deploy / f"{name}.sh").write_text(f'if [ -e "{lock}" ]; then v=oui; else v=non; fi\n'
+                                               f'echo "{name}|verrou=$v" >> "{journal}"\n'
+                                               f'echo "Sauvegarde : {tmp}/double"\n')
+        (deploy / "verifier_sauvegarde.sh").write_text("exit 0\n")
+    else:
+        deploy.parent.mkdir(parents=True, exist_ok=True)
+        deploy.symlink_to(REPO / "deploy")
+    source = tmp / "source"
+    source.mkdir()
+    (source / "SHA256SUMS").write_text("")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PI_CONSERVATION_")}
+    env.update({"PATH": f"{tmp / 'bin'}:/usr/bin:/bin", "PREFIX": str(prefix), "CPL_DONNEES": str(data),
+                "SAUVEGARDES_DIR": str(data / "sauvegardes"), "MONTAGE_DIR": str(data / "montage"),
+                "VIR_DATABASE_PATH": str(data / "vir" / "vir.db"), "PI05_MEDIA_STORAGE_DIR": str(data / "medias"),
+                "VIR_DATA_ENCRYPTION_KEY": "fictive-cle-k8b", "VIR_RETENTION_DAYS": "30", "SOURCE": str(source),
+                "CPL_MAINTENANCE": "1",
+                "DATABASE_URL": f"postgresql+psycopg2://essai:{_PASSWORD}@127.0.0.1:{free_port()}/essai"})
+    env.pop("SAUVEGARDE_EXTERNE_SCRIPT", None)
+    return env, journal, data
+
+
+def _state(root: Path) -> dict[str, bytes | None]:
+    return {str(p.relative_to(root)): p.read_bytes() if p.is_file() else None for p in sorted(root.rglob("*"))}
+
+
+def _pg_dump(v: str) -> str:
+    return f"pg_dump (PostgreSQL) {v} (Debian {v}-0+deb13u1)"
+
+
+def _pg_restore(v: str) -> str:
+    return f"pg_restore (PostgreSQL) {v} (Debian {v}-0+deb13u1)"
+
+
+@pytest.mark.parametrize("server, tools", [("16.13", "16.13"), ("17.11 (Debian 17.11-1.pgdg13+1)", "17.11"),
+                                           ("18.1", "18.1")], ids=["16", "17", "18"])
+def test_the_version_check_passes_when_the_three_major_versions_are_equal(tmp_path, server, tools):
+    env, journal, _ = _tasks_env(tmp_path, server, _pg_dump(tools), _pg_restore(tools))
+    r = cs.run(["bash", str(VERSIONS_CHECK)], env)
+    major = tools.split(".")[0]
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert r.stdout == (f"Versions majeures PostgreSQL égales (serveur {major}, pg_dump {major}, pg_restore {major})"
+                        " : règle K8 (docs/GUIDE_RAILWAY.md §11.2.1 ; R1.7 de docs/RECEPTION_RAILWAY.md) satisfaite.\n")
+    assert journal.read_text().splitlines() == ["psql|show server_version|verrou=non", "pg_dump|--version|verrou=non",
+                                                "pg_restore|--version|verrou=non"]
+
+
+def test_the_version_check_fixes_no_expected_version():
+    # equality only: the value comes from the client pinned in deploy/railway/Dockerfile
+    assert "17" not in VERSIONS_CHECK.read_text()
+
+
+_REFUSED = {
+    "server-differs": ("16.13", _pg_dump("17.11"), _pg_restore("17.11"),
+                       "différentes (serveur 16, pg_dump 17, pg_restore 17)"),
+    "pg_dump-differs": ("17.11 (Debian 17.11-1.pgdg13+1)", _pg_dump("18.1"), _pg_restore("17.11"),
+                        "différentes (serveur 17, pg_dump 18, pg_restore 17)"),
+    "pg_restore-differs": ("17.11", _pg_dump("17.11"), _pg_restore("16.13"),
+                           "différentes (serveur 17, pg_dump 17, pg_restore 16)"),
+    "server-fails": (FAIL, _pg_dump("17.11"), _pg_restore("17.11"),
+                     "non relevées (serveur non relevé, pg_dump 17, pg_restore 17)"),
+    "server-unexpected": ("version inconnue", _pg_dump("17.11"), _pg_restore("17.11"),
+                          "non relevées (serveur non relevé, pg_dump 17, pg_restore 17)"),
+    "pg_dump-unexpected": ("17.11", "pg_dump 17.11", _pg_restore("17.11"),
+                           "non relevées (serveur 17, pg_dump non relevé, pg_restore 17)"),
+    "pg_restore-absent": ("17.11", _pg_dump("17.11"), ABSENT,
+                          "non relevées (serveur 17, pg_dump 17, pg_restore non relevé)"),
+}
+
+
+@pytest.mark.parametrize("task", ["sauvegarde", "restaurer"])
+@pytest.mark.parametrize("case", list(_REFUSED), ids=list(_REFUSED))
+def test_a_backup_or_restoration_is_refused_before_any_write_when_the_versions_differ_or_are_unknown(tmp_path,
+                                                                                                   task, case):
+    server, dump, restore, shown = _REFUSED[case]
+    env, journal, data = _tasks_env(tmp_path, server, dump, restore)
+    before = _state(data)
+    r = cs.run(["bash", str(REPO / "deploy" / "railway" / "taches.sh"), task], env)
+    out = r.stdout + r.stderr
+    assert r.returncode == 5, out
+    assert f"Versions majeures PostgreSQL {shown} : règle K8" in r.stderr and "R1.7" in r.stderr, out
+    assert "STOP : ni sauvegarde ni restauration" in r.stderr, out
+    assert _PASSWORD not in out and env["VIR_DATA_ENCRYPTION_KEY"] not in out
+    assert _state(data) == before                     # no backup file, no task lock, no restoration lock
+    assert all(line.endswith("verrou=non") and line.split("|")[1] in ("show server_version", "--version")
+               for line in journal.read_text().splitlines())     # only the three version queries were made
+
+
+@pytest.mark.parametrize("task, last", [("sauvegarde", "sauvegarder|verrou=oui"),
+                                        ("restaurer", "restaurer|verrou=oui")])
+def test_each_backup_and_restoration_entry_point_checks_the_versions_before_its_first_write(tmp_path, task, last):
+    env, journal, _ = _tasks_env(tmp_path, "17.11", _pg_dump("17.11"), _pg_restore("17.11"), doubles=True)
+    r = cs.run(["bash", str(REPO / "deploy" / "railway" / "taches.sh"), task], env)
+    assert r.returncode == (3 if task == "sauvegarde" else 0), r.stdout + r.stderr   # 3: no external transfer
+    assert journal.read_text().splitlines() == ["psql|show server_version|verrou=non", "pg_dump|--version|verrou=non",
+                                                "pg_restore|--version|verrou=non", last]
+
+
+@pytest.mark.parametrize("server, dump, line", [
+    ("16.13", _pg_dump("17.11"),
+     "BLOQUANT  Versions majeures PostgreSQL différentes (serveur 16, pg_dump 17, pg_restore 17) : règle K8"),
+    (FAIL, _pg_dump("17.11"),
+     "BLOQUANT  Versions majeures PostgreSQL non relevées (serveur non relevé, pg_dump 17, pg_restore 17) : règle K8"),
+    ("17.11", _pg_dump("17.11"),
+     "OK        Versions majeures PostgreSQL égales (serveur 17, pg_dump 17, pg_restore 17) : règle K8"),
+], ids=["differs", "unknown", "equal"])
+def test_the_reception_check_blocks_on_unequal_or_unknown_postgresql_versions(tmp_path, server, dump, line):
+    env, _, _ = _tasks_env(tmp_path, server, dump, _pg_restore("17.11"))
+    env.update({"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "PORT": str(free_port()),
+                "VIR_PORT": str(free_port()), "PGDR_PORT": str(free_port())})
+    r = cs.run(VERIFY_SERVICE, env, timeout=120)
+    assert r.returncode == 1, r.stdout + r.stderr                 # other BLOQUANT lines: no service runs here
+    assert line in r.stdout, r.stdout
+    assert _PASSWORD not in r.stdout + r.stderr

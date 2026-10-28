@@ -26,7 +26,7 @@ FROM ${PYTHON_IMAGE}
 # postgresql-client : pg_dump/pg_restore des sauvegardes ; curl : sondes de santé du lanceur ;
 # setpriv et flock (util-linux, déjà présents) : abandon des privilèges et verrou des tâches.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends postgresql-client curl ca-certificates \
+ && apt-get install -y --no-install-recommends postgresql-client-17 curl ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 cpl-produit \
  && useradd --system --uid 10001 --gid 10001 --home-dir /data --no-create-home --shell /usr/sbin/nologin cpl-produit

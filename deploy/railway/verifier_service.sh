@@ -2,8 +2,9 @@
 # Vérification de réception du service en marche (railway ssh -- deploy/railway/taches.sh verifier), en
 # LECTURE SEULE : configuration du service (valeurs non secrètes seulement ; d'un secret, seule sa présence),
 # volume, composition installée, migrations, santé de PI, VIR et PGDR sur la boucle locale, mode du fournisseur
-# VIR. Ne démarre, n'arrête ni ne modifie rien ; n'appelle aucun fournisseur (VIR /health seulement). N'est PAS
-# appelé au démarrage : le lanceur garde son comportement (VIR_PROVIDER_MODE absente = simulated).
+# VIR, versions majeures PostgreSQL (K8 : serveur, pg_dump, pg_restore). Ne démarre, n'arrête ni ne modifie
+# rien ; n'appelle aucun fournisseur (VIR /health seulement). N'est PAS appelé au démarrage : le lanceur garde son
+# comportement (VIR_PROVIDER_MODE absente = simulated).
 # Chaque ligne : OK ; BLOQUANT (ouverture publique impossible en l'état) ; ATTENTION (à examiner).
 # Codes : 0 aucun BLOQUANT ; 1 au moins un BLOQUANT.
 set -uo pipefail
@@ -103,6 +104,8 @@ with engine.connect() as conn:
 raise SystemExit(0 if found else 1)
 PY
 then ok "schéma pi_auth présent"; else bloquant "schéma pi_auth absent ou base injoignable"; fi
+# K8 (R1.7 automatique) : le contrôle de taches.sh sauvegarde et restaurer
+if versions="$(bash "$(dirname "$0")/versions_postgresql.sh" 2>&1)"; then ok "$versions"; else bloquant "$versions"; fi
 
 echo "== Santé (boucle locale)"
 sante() { curl -fsS -m 5 "$1" 2>/dev/null; }
