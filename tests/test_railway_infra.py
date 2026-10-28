@@ -235,3 +235,28 @@ async def test_a_restoration_with_another_vir_key_stops_with_a_message_and_stays
     same = cs.run(["bash", str(REPO / "deploy" / "restaurer.sh")],
                   {**target_env, "VIR_DATA_ENCRYPTION_KEY": os.environ["VIR_DATA_ENCRYPTION_KEY"]})
     assert same.returncode == 0 and not lock.exists(), same.stdout + same.stderr
+
+
+def test_the_pre_deploy_migration_needs_no_volume_and_can_run_twice(tmp_path):
+    # Railway runs the pre-deploy command (taches.sh migrer) in a separate container where the service volume
+    # is not mounted: every /data path of the image points at a directory that does not exist, and must not
+    # be created; the database alone is migrated to the head, and a second run changes nothing
+    absent = tmp_path / "data"
+    prefix = cs.make_prefix(tmp_path)
+    (prefix / "src" / "pi").symlink_to(REPO)
+    url = fresh_database("pi_infra_pre_deploiement")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PI_CONSERVATION_")}
+    env.update({"PREFIX": str(prefix), "DATABASE_URL": url, "CPL_DONNEES": str(absent),
+                "MONTAGE_DIR": str(absent / "montage"), "VIR_DATABASE_PATH": str(absent / "vir" / "vir.db"),
+                "PI05_MEDIA_STORAGE_DIR": str(absent / "medias"), "SAUVEGARDES_DIR": str(absent / "sauvegardes")})
+    versions = ("SELECT (SELECT version_num FROM public.alembic_version), "
+                "(SELECT max(version) FROM pi_auth.schema_version), (SELECT count(*) FROM pi_auth.schema_version)")
+    for run in (1, 2):
+        r = cs.run(["bash", str(REPO / "deploy" / "railway" / "taches.sh"), "migrer"], env)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert r.stdout.strip().splitlines()[-1].startswith("031 (head)"), r.stdout
+        assert not absent.exists()
+        if run == 1:
+            after_first = query(url, versions)[0]
+            assert after_first[:2] == ("031", 4)
+    assert query(url, versions)[0] == after_first
