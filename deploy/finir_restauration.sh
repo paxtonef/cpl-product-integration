@@ -16,6 +16,10 @@ done
 py="$PREFIX/venv/bin/python"
 lock="$MONTAGE_DIR/RESTAURATION_A_PURGER"
 [ -e "$lock" ] || { echo "Aucune restauration en attente ($lock absent) : rien à faire." >&2; exit 2; }
+if ! grep -q '^donnees_restaurees=' "$lock"; then
+  echo "Restauration interrompue avant la fin des données (base, VIR ou médias) : service fermé ($lock conservé). Relancer deploy/restaurer.sh." >&2
+  exit 1
+fi
 fail() {
   echo "Restauration faite, mais $1 : service fermé ($lock conservé). Corriger, puis relancer deploy/finir_restauration.sh." >&2
   exit 1

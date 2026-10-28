@@ -186,3 +186,26 @@ def test_the_reception_check_reports_the_silent_simulated_fallback_and_forbidden
     assert "ouverture publique impossible" in r.stdout
     for value in _secret_values(m):
         assert value not in out
+
+
+def test_a_restoration_interrupted_before_the_data_is_never_finished_nor_reopened(tmp_path):
+    vir_db(tmp_path / "vir.db")
+    media(tmp_path / "media")
+    env = base_env(tmp_path)
+    src = _copy(_backup(tmp_path, env), tmp_path / "refusee")
+    (src / "postgresql.dump").write_bytes(b"not a dump")          # checksums made to match: pg_restore refuses it
+    _resum(src)
+    target = tmp_path / "cible"
+    target.mkdir()
+    target_url = fresh_database("pi_infra_interrompue")
+    target_env = base_env(target, PREFIX=env["PREFIX"], DATABASE_URL=target_url, SOURCE=str(src),
+                          VIR_RETENTION_DAYS=cs.TEST_DAYS, **cs.policy_env())
+    lock = target / "montage" / "RESTAURATION_A_PURGER"
+    r = cs.run(["bash", str(REPO / "deploy" / "restaurer.sh")], target_env)
+    assert r.returncode != 0 and lock.exists() and "donnees_restaurees=" not in lock.read_text(), r.stdout + r.stderr
+    finish = cs.run(["bash", str(REPO / "deploy" / "finir_restauration.sh")], target_env)
+    assert finish.returncode == 1 and "Relancer deploy/restaurer.sh" in finish.stderr and lock.exists()
+    launch = cs.run(["bash", str(REPO / "scripts" / "lancer_montage.sh")],
+                    {**target_env, "VIR_SERVICE_TOKEN": "fictive", "PGDR_IDENTITY_HANDOFF_TOKEN": "fictive",
+                     "PI_LOGIN_THROTTLE_SECRET": "fictive-throttle-" + "x" * 32}, timeout=30)
+    assert launch.returncode == 2 and "démarrage refusé" in launch.stderr

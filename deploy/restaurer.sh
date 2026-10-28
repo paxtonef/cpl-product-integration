@@ -8,6 +8,8 @@
 # Avant toute réouverture : MONTAGE_DIR/RESTAURATION_A_PURGER est posé (scripts/lancer_montage.sh refuse
 # de démarrer tant qu'il existe), puis deploy/finir_restauration.sh applique, dans l'ordre, migrations,
 # révocation des sessions et conservation ; le verrou n'est retiré qu'en cas de succès complet.
+# Le verrou ne reçoit la ligne « donnees_restaurees= » qu'une fois base, VIR et médias restaurés : une
+# restauration interrompue avant (ex. pg_restore refusé) laisse un verrou que finir_restauration.sh ne lève pas.
 # Le service n'est jamais relancé par ce script.
 set -euo pipefail
 umask 077
@@ -45,5 +47,6 @@ if [ -d "$PI05_MEDIA_STORAGE_DIR" ]; then
 fi
 mkdir -p "$PI05_MEDIA_STORAGE_DIR"
 tar -C "$PI05_MEDIA_STORAGE_DIR" -xf "$SOURCE/medias.tar"
+printf 'donnees_restaurees=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$lock"
 echo "Restauré depuis $SOURCE."
 exec bash "$(dirname "$0")/finir_restauration.sh"
