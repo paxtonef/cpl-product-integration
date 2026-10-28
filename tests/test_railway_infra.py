@@ -213,8 +213,9 @@ def test_a_restoration_interrupted_before_the_data_is_never_finished_nor_reopene
     assert launch.returncode == 2 and "démarrage refusé" in launch.stderr
 
 
-async def test_a_restoration_with_another_vir_key_stops_with_a_message_and_stays_closed(tmp_path, vir_client,
-                                                                                          vir_isolated_store):
+async def _restore_with_another_vir_key(tmp_path, vir_client, vir_isolated_store):
+    """A backup whose VIR store holds one encrypted row, restored on an isolated target with another
+    VIR_DATA_ENCRYPTION_KEY; the assertions on this first attempt belong to each test."""
     await vir_client.resolve(make_vin_request())                 # one encrypted row in the VIR store
     media(tmp_path / "media")
     env = base_env(tmp_path, VIR_DATABASE_PATH=vir_isolated_store.database_path)
@@ -226,11 +227,31 @@ async def test_a_restoration_with_another_vir_key_stops_with_a_message_and_stays
                           SOURCE=str(src), VIR_RETENTION_DAYS=cs.TEST_DAYS, VIR_DATA_ENCRYPTION_KEY=other_key,
                           **cs.policy_env())
     r = cs.run(["bash", str(REPO / "deploy" / "restaurer.sh")], target_env)
-    lock = target / "montage" / "RESTAURATION_A_PURGER"
+    return r, target_env, target / "montage" / "RESTAURATION_A_PURGER", other_key
+
+
+async def test_a_restoration_with_another_vir_key_stops_with_an_explicit_message_and_no_key(tmp_path, vir_client,
+                                                                                            vir_isolated_store):
+    r, _, lock, other_key = await _restore_with_another_vir_key(tmp_path, vir_client, vir_isolated_store)
     out = r.stdout + r.stderr
     assert r.returncode == 1 and "VIR_DATA_ENCRYPTION_KEY différente" in r.stderr and lock.exists(), out
     assert other_key not in out and os.environ["VIR_DATA_ENCRYPTION_KEY"] not in out
+
+
+async def test_a_restoration_stopped_by_another_vir_key_cannot_be_finished(tmp_path, vir_client, vir_isolated_store):
+    r, target_env, lock, _ = await _restore_with_another_vir_key(tmp_path, vir_client, vir_isolated_store)
+    assert r.returncode != 0 and lock.exists(), r.stdout + r.stderr
     assert cs.run(["bash", str(REPO / "deploy" / "finir_restauration.sh")], target_env).returncode == 1
+
+
+async def test_a_restoration_stopped_by_another_vir_key_succeeds_again_with_the_same_key(tmp_path, vir_client,
+                                                                                         vir_isolated_store):
+    # the whole scenario, with no assertion on the stop message nor on the refused finish
+    r, target_env, lock, other_key = await _restore_with_another_vir_key(tmp_path, vir_client, vir_isolated_store)
+    out = r.stdout + r.stderr
+    assert r.returncode != 0 and lock.exists(), out
+    assert other_key not in out and os.environ["VIR_DATA_ENCRYPTION_KEY"] not in out
+    cs.run(["bash", str(REPO / "deploy" / "finir_restauration.sh")], target_env)
     # the same key restores it (the key is never in the backup: it must be kept apart for any restoration)
     same = cs.run(["bash", str(REPO / "deploy" / "restaurer.sh")],
                   {**target_env, "VIR_DATA_ENCRYPTION_KEY": os.environ["VIR_DATA_ENCRYPTION_KEY"]})
