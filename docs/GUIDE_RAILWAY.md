@@ -27,6 +27,10 @@ technique, exécutable seulement sur autorisation distincte : `docs/RECEPTION_RA
 risques de suppression, `plan` et `apply` au §11.9. **Aucun `apply` sans `plan` relu, revue et autorisation
 distincte du propriétaire ; aucun `apply` automatique.**
 
+**Version PostgreSQL (décision K8 du propriétaire, 2026-10-28) :** la version majeure du serveur PostgreSQL est
+égale à celle de `pg_dump` et `pg_restore` de l'image CPL ; contrôle R1.7 de `docs/RECEPTION_RAILWAY.md` avant
+toute mise en service ; toute différence : **STOP** (§11.2.1).
+
 ## 1. Architecture
 
 | Élément | Railway | Contenu |
@@ -218,8 +222,47 @@ documentation l'indique pour les ports cibles.
 | Exposition | **privée** : ne pas ajouter « Public Access » | les bases sont privées par défaut ; « Public Access » crée un proxy TCP et `DATABASE_PUBLIC_URL` |
 | Liaison | `DATABASE_URL=postgresql+psycopg2://${{Postgres.PGUSER}}:…@${{Postgres.PGHOST}}:…` | variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` du service ; trafic du réseau privé chiffré (WireGuard), un réseau isolé par environnement ; `verifier_service.sh` signale un hôte hors de `*.railway.internal` |
 | Adresses | IPv4 et IPv6 pour les environnements créés après le 2025-10-16 ; IPv6 seul pour les plus anciens | psycopg2 résout les deux ; **à vérifier sur Railway** |
-| Version du serveur | non indiquée par la documentation | **à vérifier sur Railway, condition de la sauvegarde** : l'image porte `pg_dump`/`pg_restore` **17** (17.11, Debian trixie). `pg_dump` refuse un serveur de version majeure supérieure ; et une archive de `pg_dump` 17 **ne se restaure pas** sur un serveur 16 (`SET transaction_timeout` refusé, constaté en conteneur le 2026-10-28 ; restauration annulée en bloc, verrou conservé). Serveur attendu : **PostgreSQL 17**, pour la production comme pour la cible de restauration ; sinon, client de l'image à aligner (décision) |
+| Version du serveur | non indiquée par la documentation | **règle K8 (décision du propriétaire du 2026-10-28, §11.2.1)** : version majeure du serveur **égale** à celle de `pg_dump` et `pg_restore` de l'image CPL, pour la production comme pour la cible de restauration ; contrôlée par R1.7 avant toute mise en service, **à vérifier sur Railway** ; toute différence : **STOP**. Valeur constatée aujourd'hui, **pas une exigence** : l'image porte `pg_dump`/`pg_restore` **17** (17.11, Debian trixie ; le Dockerfile installe `postgresql-client` sans numéro de version, la version est celle de la distribution à la construction). Faits antérieurs : `pg_dump` refuse un serveur de version majeure supérieure ; et une archive de `pg_dump` 17 **ne se restaure pas** sur un serveur 16 (`SET transaction_timeout` refusé, constaté en conteneur le 2026-10-28 ; restauration annulée en bloc, 0 donnée écrite, verrou conservé) |
 | Persistance | volume propre au service PostgreSQL (gabarit) | sauvegardes : §11.5 |
+
+#### 11.2.1 Décision K8 : égalité des versions majeures PostgreSQL
+
+**Décision du propriétaire, 2026-10-28 (21:31).** Règle retenue : égalité des versions majeures entre le
+serveur PostgreSQL et les outils de sauvegarde et de restauration de l'image CPL. Motif donné par le
+propriétaire : c'est la règle la plus durable pour Railway, puisqu'elle ne dépend pas d'une version
+particulière du PostgreSQL géré.
+
+1. La version majeure du serveur PostgreSQL doit correspondre à celle de `pg_dump` et `pg_restore` dans
+   l'image CPL.
+2. Le contrôle R1.7 (`docs/RECEPTION_RAILWAY.md`) vérifie cette correspondance avant toute mise en service.
+3. Toute différence entraîne un STOP : aucune mise en service ni validation de la chaîne de
+   sauvegarde/restauration.
+4. Si Railway fournit PostgreSQL 18, une passe distincte devra adapter l'image CPL à la version 18,
+   reconstruire l'image et rejouer les essais de sauvegarde et de restauration.
+5. Aucun alignement automatique ni changement de version sans validation.
+
+Application :
+- **STOP** : versions majeures différentes au relevé R1.7, en production comme sur la cible de restauration
+  (R7) → aucune mise en service, aucune validation de la chaîne de sauvegarde et de restauration (R6, R7) ; la
+  réception s'arrête.
+- **Passe distincte (point 4)** : si le serveur fourni par Railway est en version 18, adapter l'image CPL à la
+  version 18, la reconstruire, rejouer les essais de sauvegarde et de restauration. Décrite ici seulement :
+  **non préparée**, à ouvrir sur autorisation du propriétaire.
+- **Aucun alignement automatique** : ni le client de l'image ni le serveur ne sont changés pour s'aligner l'un
+  sur l'autre sans validation du propriétaire.
+- **Rejeu de R1.7** à chaque reconstruction de l'image (le Dockerfile installe `postgresql-client` sans numéro
+  de version : la version de `pg_dump` peut changer) et à chaque réception, y compris celle d'une cible de
+  restauration.
+- Valeurs : client de l'image **17** (17.11), constaté sur les images construites, **valeur constatée
+  aujourd'hui, pas une exigence** ; serveur Railway **inconnu** (non documenté, relevé en R1.7).
+- **Indice du SDK** `railway` 3.16.0 (§11.9.5) : le helper `postgres()` est compilé avec l'image
+  `ghcr.io/railwayapp-templates/postgres-ssl:18`. Toujours **indice, non établi**. Conséquence sous K8 :
+  déclarer PostgreSQL par le SDK (option B) conduirait, si l'indice se confirme, à un **STOP** de R1.7 (serveur
+  18, client 17). La version du gabarit de l'interface (option A) n'est pas établie non plus.
+- **Contrôle dans les scripts : aucun.** `deploy/railway/verifier_service.sh` (`taches.sh verifier`),
+  `deploy/railway/taches.sh` et `deploy/finir_restauration.sh` ne relèvent ni ne comparent la version du
+  serveur ni celle du client ; R1.7 est un relevé manuel. L'ajout d'un contrôle automatique reste une décision
+  ouverte (§12).
 
 ### 11.3 Volume `/data`
 
@@ -396,7 +439,7 @@ l'image. Variables : noms de `deploy/railway/variables.exemple`, valeurs fictive
 | Dépendances à `/data` | aucune : `migrer` n'utilise ni `VIR_DATABASE_PATH`, ni `PI05_MEDIA_STORAGE_DIR`, ni `SAUVEGARDES_DIR`, ni `MONTAGE_DIR`, ni le verrou des tâches (`verrou` n'entoure pas `migrer`) | **RÉUSSI** |
 | Utilisateur | `taches.sh` démarre en root (uid 0), puis toutes les commandes de migration tournent en uid 10001 (`cpl-produit`) | **RÉUSSI** localement |
 | Démarrage normal ensuite, avec volume | « Montage prêt … (real) » ; `taches.sh verifier` : migrations à la tête, `pi_auth` présent, `/data` point de montage ; 2 BLOQUANTS attendus (conservation, sauvegarde externe) ; arrêt en code 0 | **RÉUSSI**, inchangé |
-| `taches.sh migrer` donné **en arguments** du point d'entrée (`demarrer.sh taches.sh migrer`) | `demarrer.sh` ignore ses arguments : `migrer` n'est **pas** exécuté. Le montage complet (VIR, PGDR, PI) démarre dans le conteneur de pré-déploiement, écrit `/data/…` dans le système de fichiers éphémère, puis ne s'arrête pas (arrêté par l'essai après 90 s) | voir ci-dessous |
+| `taches.sh migrer` donné **en arguments** du point d'entrée (`demarrer.sh taches.sh migrer`) | `demarrer.sh` ignore ses arguments : `migrer` n'est **pas** exécuté. Le montage complet (VIR, PGDR, PI) démarre dans le conteneur de pré-déploiement, écrit `/data/…` dans le système de fichiers éphémère, puis ne s'arrête pas (arrêté par l'essai après 90 s) | état antérieur à K12 (corrigé : voir ci-dessous) |
 | Combinaison réelle chez Railway (point d'entrée remplacé ou non), utilisateur, variables effectivement injectées, réseau privé | non documentés ou propres à Railway | **NON VÉRIFIABLE LOCALEMENT** |
 
 Test : `tests/test_railway_infra.py::test_the_pre_deploy_migration_needs_no_volume_and_can_run_twice` exécute
@@ -471,6 +514,10 @@ Fichier : `.railway/railway.ts`, écrit à la main d'après la référence (aucu
 ni `init`, ni `pull`, ni `migrate`). Vérifié hors dépôt, sans compte Railway : types (paquet `railway` 3.16.0,
 TypeScript 5.9.3, mode strict) et graphe compilé par le SDK (évalué hors CLI). **Jamais évalué par Railway :
 aucun `plan`, aucun `apply`.** Aucun `package.json` ni `node_modules` n'est ajouté au dépôt.
+
+**Décisions du propriétaire du 2026-10-28 (21:29)** : `.railway/railway.ts` **reste en place**, à son
+emplacement, sans changement ; l'installation de **TypeScript 5.9.3** (bloc-notes, hors dépôt, supprimé
+ensuite) pour la vérification des types de K11 est **ratifiée**.
 
 Statuts : **CONFIRMÉ** (écrit dans la documentation Railway relue le 2026-10-28, ou constaté localement) ;
 **PRÉPARÉ** (dans le fichier) ; **NON VÉRIFIÉ** (dépend du moteur de la CLI ou de Railway) ; **NON EXÉCUTÉ**.
@@ -547,6 +594,9 @@ they stay on Railway instead of being written into source », et « Sealed varia
 Le SDK le compile en `{ "type": "preserve" }`, sans valeur ; le reste est décidé par la CLI (« The IaC engine
 now ships in the CLI, not the TypeScript SDK », message du SDK 3.16.0).
 
+Décision K8 (§11.2.1) : sans effet sur les variables ; le fichier ne déclare aucune version de PostgreSQL et
+reste inchangé.
+
 **Non établi à la source (conditions préalables au premier `apply`) :**
 1. Ce que fait un `apply` d'une variable présente sur Railway mais **absente** de `env`. Indices seulement :
    suppression d'une variable classée destructive, option `pull --omit-preserved-variables` (« Omit unknown
@@ -578,7 +628,7 @@ never sealed, into `.railway/railway.ts` ») ; tout identifiant de registre dans
 | Politique de redémarrage | interface (défaut `On Failure`, 10) | interface |
 | Délai d'arrêt | variable littérale (§11.9.4) | PRÉPARÉ |
 | PostgreSQL privé | **non déclaré** (option A ci-dessous) ; « Public Access » interdit, contrôlé en R3.2 | décision ouverte |
-| Version PostgreSQL 17 | contrôle de réception R1.7 obligatoire | NON VÉRIFIÉ |
+| Version PostgreSQL | règle K8 (§11.2.1) : version majeure du serveur égale à celle de `pg_dump`/`pg_restore` de l'image ; contrôle de réception R1.7 obligatoire ; différence = STOP | décidée ; NON VÉRIFIÉ sur Railway |
 | Domaine public | aucun | — |
 
 Champs présents dans les types du SDK 3.16.0 mais **absents de la documentation**, donc non utilisés :
@@ -592,12 +642,14 @@ Champs présents dans les types du SDK 3.16.0 mais **absents de la documentation
 - **B — déclaré (`postgres("postgres")`).** Possédé dès le premier `apply` : retiré du fichier, il est supprimé
   avec ses données au `apply` suivant (seule une sauvegarde externe permettrait de les retrouver). La
   référence ne permet de choisir que la région, pas la version. **Le SDK 3.16.0 compile ce helper avec
-  l'image `ghcr.io/railwayapp-templates/postgres-ssl:18` (PostgreSQL 18)**, incompatible avec le
-  `pg_dump` 17 de l'image (§11.2) ; que Railway provisionne cette image (« Database provisioning is handled
-  by Railway product workflows ») n'est pas documenté.
+  l'image `ghcr.io/railwayapp-templates/postgres-ssl:18` (PostgreSQL 18)**, de version majeure différente
+  du `pg_dump` 17 constaté dans l'image : sous K8 (§11.2.1), STOP de R1.7 si l'indice se confirme ; que
+  Railway provisionne cette image (« Database provisioning is handled by Railway product workflows ») n'est
+  pas documenté.
 
 Dans les deux cas, la version du gabarit n'est pas documentée ; l'image du SDK laisse penser que le gabarit
-actuel est en version 18 (**indice, non établi**). R1.7 est donc décisif.
+actuel est en version 18 (**indice, non établi**). R1.7 est donc décisif. K8 est décidée (§11.2.1) ; le
+choix entre A et B reste **ouvert** ; la version du gabarit Railway reste **à constater** (R1.7).
 
 #### 11.9.6 `plan` et `apply` futurs (NON EXÉCUTÉS)
 
@@ -626,7 +678,8 @@ automatique », et le flux exige un jeton de projet (`RAILWAY_TOKEN`), qui n'est
 `.github/workflows/`.
 
 Contrôles de réception encore nécessaires : R1.0 (nouveau), R1.3 (aucune commande de démarrage), R1.5 (forme
-du pré-déploiement, K12), R1.6 (`real`), R1.7 (PostgreSQL 17), R3.2 (PostgreSQL privé).
+du pré-déploiement, K12), R1.6 (`real`), R1.7 (égalité des versions majeures PostgreSQL, K8), R3.2
+(PostgreSQL privé).
 
 ## 12. Décisions et conditions ouvertes (2026-10-28)
 
@@ -644,7 +697,9 @@ Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
   Code en TypeScript, périmètre limité ; préparée localement (§11.9), **application Railway non autorisée**.
   Restent ouverts : PostgreSQL déclaré ou laissé à l'interface (§11.9.5) ; ordre de création (interface puis
   premier `apply`, ou `apply` d'abord) au vu des deux points non établis du §11.9.4 ; ajout du SDK au dépôt
-  (`package.json`, verrou) ; nom de l'environnement visé. Comparaison antérieure à la décision (§11.7) :
+  (`package.json`, verrou) ; nom de l'environnement visé. Décisions du propriétaire du 2026-10-28 (21:29) :
+  `.railway/railway.ts` reste en place, sans changement ; TypeScript 5.9.3 (vérification des types, hors dépôt)
+  ratifié (§11.9). Comparaison antérieure à la décision (§11.7) :
   - *interface* : aucun fichier ni outil supplémentaire ; réglages saisis à la main et relevés au
     procès-verbal ; reproduction sur un autre environnement (cible de restauration R7) à la main ;
   - *Infrastructure as Code* : un fichier `.railway/railway.ts` dans le dépôt PI, le paquet npm `railway` et la
@@ -656,6 +711,12 @@ Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
   préparé (`demarrer.sh` exécute `taches.sh <tâche>` reçu en arguments et refuse toute autre commande),
   **vérifié en conteneur local, non vérifié sur Railway** : K12 n'est pas résolu avant le contrôle R1.5 de
   la réception. Valeur du délai du pré-déploiement : non fixée.
+- **Version PostgreSQL (K8)** : **décidée** par le propriétaire le 2026-10-28 (§11.2.1) : version majeure du
+  serveur égale à celle de `pg_dump`/`pg_restore` de l'image, contrôle R1.7 avant toute mise en service, STOP
+  en cas de différence, aucun alignement automatique. Restent : version du gabarit Railway **à constater**
+  (R1.7) ; PostgreSQL déclaré (option B) ou laissé à l'interface (option A), **ouvert** (§11.9.5) ; passe
+  distincte d'adaptation à PostgreSQL 18 (point 4), non préparée, sur autorisation ; contrôle automatique de
+  version dans les scripts (aucun aujourd'hui).
 
 ## Sources (documentation Railway consultée le 2026-10-20 ; relue le 2026-10-28)
 

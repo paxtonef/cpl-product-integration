@@ -28,7 +28,7 @@ enregistrée chez Railway est requise) ; `T` = `/opt/cpl-produit/src/pi/deploy/r
 | R0.2 | Image reconstruite depuis le commit PI retenu (`deploy/railway/preparer_contexte.sh`, `docker build --platform linux/amd64`) | `COMPOSITION.installee` = commits de `deploy/COMPOSITION.env` et commit PI retenu |
 | R0.3 | Image transférée dans un registre **privé** | paquet privé, jamais public (GGM) |
 | R0.4 | Secrets générés sur un poste de confiance : `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` (32 caractères au moins) | jamais écrits dans Git ni un journal |
-| R0.5 | Décisions ouvertes de K11 (`docs/GUIDE_RAILWAY.md` §12) : PostgreSQL déclaré ou non, ordre de création, SDK ajouté au dépôt, environnement visé | écrites, datées |
+| R0.5 | Décisions ouvertes de K11 (`docs/GUIDE_RAILWAY.md` §12) : PostgreSQL déclaré ou non (sous K8, une déclaration par le SDK conduirait à un STOP de R1.7 si l'indice PostgreSQL 18 se confirme, §11.2.1), ordre de création, SDK ajouté au dépôt, environnement visé. K8 (version PostgreSQL) : décidée le 2026-10-28 ; version du gabarit relevée en R1.7 | écrites, datées |
 
 ## R1. Mise en place et mode du fournisseur (avant toute autre étape)
 
@@ -112,9 +112,21 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
    absente, vide ou autre que `real` doit déjà avoir empêché le démarrage (journal du déploiement :
    « Démarrage refusé : VIR_PROVIDER_MODE … », code 2, garde K1) : un service démarré dans ce cas est un
    **ÉCHEC** de la garde, à relever au procès-verbal.
-7. Version du serveur PostgreSQL : `ssh bash -c 'psql "${DATABASE_URL/+psycopg2/}" -Atc "show server_version"'`
-   → **17.x** (client de l'image : 17). Toute autre version majeure : **ÉCHEC** (sauvegarde ou restauration
-   impossible, `docs/GUIDE_RAILWAY.md` §11.2).
+7. **Versions PostgreSQL, règle K8** (décision du propriétaire du 2026-10-28, `docs/GUIDE_RAILWAY.md`
+   §11.2.1), avant toute mise en service :
+   - version du serveur PostgreSQL **sur Railway** :
+     `ssh bash -c 'psql "${DATABASE_URL/+psycopg2/}" -Atc "show server_version"'` (relevé existant) ;
+     version majeure = premier nombre ;
+   - version de `pg_dump` et de `pg_restore` **de l'image déployée** : `ssh pg_dump --version` et
+     `ssh pg_restore --version` (relevé manuel ; aucun script ne le fait) ; version majeure = premier nombre.
+
+   Les trois versions majeures sont égales → **RÉUSSI**. Toute différence → **ÉCHEC avec STOP** : aucune mise
+   en service, aucune validation de R6, de R7 ni des sauvegardes ; aucun alignement automatique ni changement
+   de version sans validation du propriétaire. Valeur constatée aujourd'hui dans les images construites, **pas
+   une exigence** : client 17 (17.11). Faits antérieurs : `pg_dump` refuse un serveur de version majeure
+   supérieure ; une archive de `pg_dump` 17 ne se restaure pas sur un serveur 16 (§11.2). Contrôle à rejouer
+   après chaque reconstruction de l'image et à chaque réception, y compris sur la cible de R7. Sorties des
+   trois relevés jointes au procès-verbal.
 
 ## R2. Vérification du service en marche
 
@@ -182,7 +194,9 @@ fictives de R4.
 ## R7. Restauration sur une cible isolée
 
 Jamais sur la production. Cible : **un autre environnement Railway** (ou un autre projet), avec son propre
-PostgreSQL et son propre volume, la même image, `CPL_MAINTENANCE=1`.
+PostgreSQL et son propre volume, la même image, `CPL_MAINTENANCE=1`. **Préalable : R1.7 sur la cible**
+(version majeure de son serveur PostgreSQL égale à celle de `pg_dump`/`pg_restore` de l'image, règle K8) ;
+différence : **STOP**, aucune restauration ni validation.
 
 1. Copier la sauvegarde rapatriée sur le volume de la cible (lisible par `cpl-produit`) ; `ssh T
    verifier-sauvegarde` avec `SOURCE=<dossier>` → vérifiée.
@@ -215,4 +229,5 @@ le propriétaire** ; constater adresse, TLS, réponse et quota ; aucune donnée 
   propriétaire ; retirer l'adresse publique si elle n'était attribuée que pour R9.
 - Procès-verbal : chaque étape, son statut, ses sorties ; liste des BLOQUANTS restants.
 - **L'ouverture aux conducteurs reste interdite** tant que restent : fournisseur VIR réel (R8), durées de
-  conservation, sauvegarde externe vérifiée (R6, R7), et les autres conditions de `docs/GUIDE_RAILWAY.md` §12.
+  conservation, sauvegarde externe vérifiée (R6, R7), versions PostgreSQL conformes (R1.7, K8), et les autres
+  conditions de `docs/GUIDE_RAILWAY.md` §12.
