@@ -4,10 +4,22 @@
 # 0700, propriété cpl-produit), puis abandonne
 # tous ses privilèges (setpriv) avant de lancer scripts/lancer_montage.sh, qui devient le processus
 # principal : SIGTERM de Railway → services arrêtés, code 0 ; service tombé → code 1.
+#   VIR_PROVIDER_MODE  exactement « real », sinon démarrage refusé (code 2) avant toute action : ce point
+#                      d'entrée est celui de la production ; le mode simulé reste aux essais locaux qui lancent
+#                      scripts/lancer_montage.sh directement (hors de ce point d'entrée).
 #   CPL_MAINTENANCE=1  ne lance pas le montage (restauration, opérations à froid) : attente sans service,
 #                      arrêt propre sur SIGTERM.
+# Codes : 2 démarrage refusé ; sinon ceux du lanceur (0 arrêt demandé, 1 service tombé, 2 configuration).
 set -euo pipefail
 umask 077
+if [ "${VIR_PROVIDER_MODE-}" != real ]; then
+  if [ -z "${VIR_PROVIDER_MODE+x}" ]; then recu="absente"
+  elif [ -z "$VIR_PROVIDER_MODE" ]; then recu="vide"
+  else recu="« $VIR_PROVIDER_MODE »"; fi
+  echo "Démarrage refusé : VIR_PROVIDER_MODE $recu ; « real » exigé en production (variable du service)." \
+       "Aucun service lancé." >&2
+  exit 2
+fi
 donnees="${CPL_DONNEES:-/data}"
 if [ "$(id -u)" = 0 ]; then
   for d in "$donnees" "$(dirname "$VIR_DATABASE_PATH")" "$PI05_MEDIA_STORAGE_DIR" "$MONTAGE_DIR" "$SAUVEGARDES_DIR" \

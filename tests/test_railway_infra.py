@@ -6,6 +6,8 @@ restored on an isolated target (another database, other directories) and the res
 deploy/railway/verifier_service.sh is the reception check of a running service, here against the real
 scripts/lancer_montage.sh in proxy mode on the loopback: the real VIR mode is required, a secret is never
 printed, and the launcher keeps its behaviour (an absent mode still starts VIR simulated: reported, not fixed).
+deploy/railway/demarrer.sh, the entry point of the production image, refuses to start unless VIR_PROVIDER_MODE is
+exactly real (absent, empty, simulated or anything else: code 2, nothing started, nothing written under /data).
 
 Fictitious data, temporary databases and directories only; the periods are test values, never approved.
 """
@@ -18,6 +20,8 @@ import os
 import shutil
 import tarfile
 from pathlib import Path
+
+import pytest
 
 from tests import conservation_support as cs
 from tests.conftest import make_vin_request
@@ -281,3 +285,47 @@ def test_the_pre_deploy_migration_needs_no_volume_and_can_run_twice(tmp_path):
             after_first = query(url, versions)[0]
             assert after_first[:2] == ("031", 4)
     assert query(url, versions)[0] == after_first
+
+
+START = REPO / "deploy" / "railway" / "demarrer.sh"
+
+
+def _entry_env(tmp: Path, mode: str | None) -> tuple[dict, Path, Path]:
+    """The image entry point outside a container: a $PREFIX whose launcher is a neutral double (it only
+    records that it was started), every /data path under a directory that does not exist, fictitious secrets."""
+    launcher = tmp / "prefix" / "src" / "pi" / "scripts" / "lancer_montage.sh"
+    launcher.parent.mkdir(parents=True)
+    started = tmp / "lanceur_demarre"
+    launcher.write_text(f'#!/bin/sh\necho "double du lanceur : $VIR_PROVIDER_MODE" > "{started}"\n'
+                        'echo "Montage prêt (double)"\n')
+    absent = tmp / "data"
+    env = {k: v for k, v in os.environ.items() if k != "VIR_PROVIDER_MODE"}
+    env.update({"PREFIX": str(tmp / "prefix"), "CPL_DONNEES": str(absent), "MONTAGE_DIR": str(absent / "montage"),
+                "VIR_DATABASE_PATH": str(absent / "vir" / "vir.db"), "PI05_MEDIA_STORAGE_DIR": str(absent / "medias"),
+                "SAUVEGARDES_DIR": str(absent / "sauvegardes"), "VIR_SERVICE_TOKEN": "fictif-jeton-vir-k1",
+                "PGDR_IDENTITY_HANDOFF_TOKEN": "fictif-jeton-pgdr-k1", "PI_LOGIN_THROTTLE_SECRET": "fictif-k1-" + "x" * 32})
+    if mode is not None:
+        env["VIR_PROVIDER_MODE"] = mode
+    return env, started, absent
+
+
+@pytest.mark.parametrize("mode, shown", [(None, "absente"), ("", "vide"), ("simulated", "« simulated »"),
+                                         ("reel", "« reel »"), ("Real", "« Real »")],
+                         ids=["absent", "empty", "simulated", "reel", "Real"])
+def test_the_image_entry_point_refuses_to_start_unless_the_vir_mode_is_exactly_real(tmp_path, mode, shown):
+    env, started, absent = _entry_env(tmp_path, mode)
+    r = cs.run(["bash", str(START)], env, timeout=30)
+    out = r.stdout + r.stderr
+    assert r.returncode == 2, out
+    assert f"Démarrage refusé : VIR_PROVIDER_MODE {shown} ; « real » exigé" in r.stderr, out
+    assert not started.exists() and "Montage prêt" not in out    # no launcher, hence no VIR, PGDR nor PI
+    assert not absent.exists()                                    # nothing written under /data
+    for name in ("VIR_SERVICE_TOKEN", "PGDR_IDENTITY_HANDOFF_TOKEN", "PI_LOGIN_THROTTLE_SECRET", "DATABASE_URL"):
+        assert env[name] not in out
+
+
+def test_the_image_entry_point_goes_on_to_the_launcher_in_real_mode(tmp_path):
+    env, started, _ = _entry_env(tmp_path, "real")
+    r = cs.run(["bash", str(START)], env, timeout=30)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert started.read_text() == "double du lanceur : real\n" and "Montage prêt (double)" in r.stdout
