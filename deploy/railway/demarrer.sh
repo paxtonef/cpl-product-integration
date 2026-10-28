@@ -9,9 +9,23 @@
 #                      scripts/lancer_montage.sh directement (hors de ce point d'entrée).
 #   CPL_MAINTENANCE=1  ne lance pas le montage (restauration, opérations à froid) : attente sans service,
 #                      arrêt propre sur SIGTERM.
-# Codes : 2 démarrage refusé ; sinon ceux du lanceur (0 arrêt demandé, 1 service tombé, 2 configuration).
+# Avec des arguments (commande de pré-déploiement passée au point d'entrée au lieu de le remplacer) : seule
+# « taches.sh <tâche> » ou « $PREFIX/src/pi/deploy/railway/taches.sh <tâche> » est acceptée et exécutée par
+# deploy/railway/taches.sh, dont le code est rendu ; ni volume, ni montage, ni contrôle du mode. Toute autre
+# commande est refusée (code 2) sans rien exécuter.
+# Codes : 2 démarrage ou commande refusés ; sinon ceux du lanceur (0 arrêt demandé, 1 service tombé,
+# 2 configuration) ou de taches.sh.
 set -euo pipefail
 umask 077
+if [ "$#" -gt 0 ]; then
+  taches="$PREFIX/src/pi/deploy/railway/taches.sh"
+  case "$1" in
+    taches.sh | "$taches") shift; exec "$taches" "$@" ;;
+  esac
+  echo "Commande refusée par le point d'entrée : seule « taches.sh <tâche> » ($taches <tâche>) est acceptée." \
+       "Rien n'est exécuté, aucun service lancé." >&2
+  exit 2
+fi
 if [ "${VIR_PROVIDER_MODE-}" != real ]; then
   if [ -z "${VIR_PROVIDER_MODE+x}" ]; then recu="absente"
   elif [ -z "$VIR_PROVIDER_MODE" ]; then recu="vide"

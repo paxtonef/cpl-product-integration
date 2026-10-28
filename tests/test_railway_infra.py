@@ -8,6 +8,8 @@ scripts/lancer_montage.sh in proxy mode on the loopback: the real VIR mode is re
 printed, and the launcher keeps its behaviour (an absent mode still starts VIR simulated: reported, not fixed).
 deploy/railway/demarrer.sh, the entry point of the production image, refuses to start unless VIR_PROVIDER_MODE is
 exactly real (absent, empty, simulated or anything else: code 2, nothing started, nothing written under /data).
+Given arguments (a pre-deploy command passed to it rather than replacing it), it runs only taches.sh <task>, with
+taches.sh's code, without volume nor launcher; any other command is refused (code 2) and nothing is run.
 
 Fictitious data, temporary databases and directories only; the periods are test values, never approved.
 """
@@ -22,10 +24,11 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine import make_url
 
 from tests import conservation_support as cs
 from tests.conftest import make_vin_request
-from tests.test_3a_lancement_reel import Montage
+from tests.test_3a_lancement_reel import Montage, free_port
 from tests.test_conservation_sauvegardes import REPO, base_env, fresh_database, media, query, tree, vir_db
 from tests.test_railway_proxy import _proxy_env, _start_proxy
 
@@ -329,3 +332,69 @@ def test_the_image_entry_point_goes_on_to_the_launcher_in_real_mode(tmp_path):
     r = cs.run(["bash", str(START)], env, timeout=30)
     assert r.returncode == 0, r.stdout + r.stderr
     assert started.read_text() == "double du lanceur : real\n" and "Montage prêt (double)" in r.stdout
+
+
+def _pre_deploy_env(tmp: Path, url: str) -> tuple[dict, Path, Path]:
+    """The pre-deploy container: the entry point with its arguments, deploy/ of this tree, the launcher a
+    neutral double, no volume (every /data path points at a directory that does not exist)."""
+    cs.make_prefix(tmp)
+    env, started, absent = _entry_env(tmp, "real")
+    (tmp / "prefix" / "src" / "pi" / "deploy").symlink_to(REPO / "deploy")
+    env["DATABASE_URL"] = url
+    env = {k: v for k, v in env.items() if not k.startswith("PI_CONSERVATION_")}
+    return env, started, absent
+
+
+_VERSIONS = ("SELECT (SELECT version_num FROM public.alembic_version), "
+             "(SELECT max(version) FROM pi_auth.schema_version), (SELECT count(*) FROM pi_auth.schema_version)")
+
+
+@pytest.mark.parametrize("command", ["installed", "taches.sh"])
+def test_the_entry_point_runs_the_pre_deploy_migration_passed_as_its_arguments(tmp_path, command):
+    # Railway may pass the pre-deploy command to the image entry point instead of replacing it: migrer runs,
+    # its code is the entry point's, without a volume, without the launcher, and a second run changes nothing
+    url = fresh_database("pi_infra_k12_arguments")
+    env, started, absent = _pre_deploy_env(tmp_path, url)
+    first = str(tmp_path / "prefix" / "src" / "pi" / "deploy" / "railway" / "taches.sh") if command == "installed" \
+        else "taches.sh"
+    for run in (1, 2):
+        r = cs.run(["bash", str(START), first, "migrer"], env)
+        out = r.stdout + r.stderr
+        assert r.returncode == 0, out
+        assert r.stdout.strip().splitlines()[-1].startswith("031 (head)"), out
+        assert "pi_auth schema version 4" in out and "Montage prêt" not in out, out
+        assert not started.exists() and not absent.exists()
+        if run == 1:
+            after_first = query(url, _VERSIONS)[0]
+            assert after_first[:2] == ("031", 4)
+    assert query(url, _VERSIONS)[0] == after_first
+
+
+@pytest.mark.parametrize("args", [["sh", "-c", "touch {mark}; taches.sh migrer"],
+                                  ["/bin/sh", "-c", "touch {mark}; {taches} migrer"],
+                                  ["bash", "{taches}", "migrer"], ["migrer"], ["touch", "{mark}"],
+                                  ["deploy/railway/taches.sh", "migrer"], ["taches.sh;touch {mark}", "migrer"]],
+                         ids=["sh-c", "bin-sh-c", "bash", "task-alone", "other-command", "relative-path", "joined"])
+def test_the_entry_point_refuses_any_other_command_and_runs_nothing(tmp_path, args):
+    url = fresh_database("pi_infra_k12_refus")
+    env, started, absent = _pre_deploy_env(tmp_path, url)
+    mark = tmp_path / "commande_executee"
+    taches = tmp_path / "prefix" / "src" / "pi" / "deploy" / "railway" / "taches.sh"
+    r = cs.run(["bash", str(START), *[a.format(mark=mark, taches=taches) for a in args]], env, timeout=30)
+    out = r.stdout + r.stderr
+    assert r.returncode == 2 and "Commande refusée par le point d'entrée" in r.stderr, out
+    assert not mark.exists() and not started.exists() and not absent.exists()
+    assert query(url, "SELECT to_regclass('public.alembic_version')")[0][0] is None        # nothing migrated
+    assert env["VIR_SERVICE_TOKEN"] not in out
+
+
+@pytest.mark.parametrize("command", ["installed", "taches.sh"])
+def test_a_failed_pre_deploy_migration_fails_the_entry_point(tmp_path, command):
+    unreachable = make_url(os.environ["DATABASE_URL"]).set(port=free_port()).render_as_string(hide_password=False)
+    env, started, absent = _pre_deploy_env(tmp_path, unreachable)
+    first = str(tmp_path / "prefix" / "src" / "pi" / "deploy" / "railway" / "taches.sh") if command == "installed" \
+        else "taches.sh"
+    r = cs.run(["bash", str(START), first, "migrer"], env, timeout=120)
+    out = r.stdout + r.stderr
+    assert r.returncode != 0 and "031 (head)" not in out, out
+    assert not started.exists() and not absent.exists()
