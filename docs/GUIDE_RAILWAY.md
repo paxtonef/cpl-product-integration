@@ -22,6 +22,11 @@ PostgreSQL, volume, redémarrage, sauvegardes et sécurité au §11 ; décisions
 vérifications en lecture seule `taches.sh verifier` et `verifier-sauvegarde` ; procédure de réception
 technique, exécutable seulement sur autorisation distincte : `docs/RECEPTION_RAILWAY.md`.
 
+**Infrastructure as Code (décision de travail K11 du propriétaire, 2026-10-28) :** `.railway/railway.ts`
+(partial nommé `cpl-produit`), **préparé localement, jamais évalué ni appliqué par Railway** ; périmètre,
+risques de suppression, `plan` et `apply` au §11.9. **Aucun `apply` sans `plan` relu, revue et autorisation
+distincte du propriétaire ; aucun `apply` automatique.**
+
 ## 1. Architecture
 
 | Élément | Railway | Contenu |
@@ -183,7 +188,8 @@ est pas écrit est marqué **à vérifier sur Railway** ; rien n'a été créé 
 
 La configuration par fichier (`railway.json` / `railway.toml`) est **déclarée obsolète** par Railway et
 **fermée aux nouveaux services** (lu dans sa documentation le 2026-10-28 ; voir §11.7) ; aucun fichier de ce type
-n'est ajouté. La méthode (interface ou Infrastructure as Code) est une décision du propriétaire (§11.7, §12).
+n'est ajouté. Méthode : Infrastructure as Code en TypeScript, périmètre limité (décision de travail K11 du
+propriétaire, 2026-10-28) ; ce que le fichier déclare et ce qui reste dans l'interface : §11.9.
 Réglages du service, quelle que soit la méthode :
 
 | Réglage | Valeur préparée | Fondement |
@@ -297,8 +303,9 @@ Les essais locaux (HTTP derrière un proxy fictif) **ne valident pas** la termin
 ### 11.7 Méthode de configuration : interface ou Infrastructure as Code (lu le 2026-10-28)
 
 Lecture seule de la documentation officielle (sources en fin de document), sans connexion au compte ni
-commande Railway. **Aucun fichier de configuration Railway n'est ajouté** : le choix de méthode est une
-décision du propriétaire (§12).
+commande Railway. Comparaison établie avant la décision de travail K11 du propriétaire (2026-10-28 :
+Infrastructure as Code en TypeScript, périmètre limité) ; le fichier préparé depuis et sa relecture à la source
+sont au §11.9, qui prime sur cette section là où elle a été précisée.
 
 **Faits documentés.**
 
@@ -353,8 +360,8 @@ saisis et scellés dans l'interface, puis déclarés `preserve()` dans le fichie
 **Préparer sans rien créer.** Rédiger `.railway/railway.ts` ne crée aucune ressource. En revanche, l'évaluer
 exige le paquet npm `railway` (téléchargement), et le comparer à Railway (`railway config plan`) exige une
 connexion (`railway login`, `railway link`) à un projet existant. Une définition préparée hors connexion ne
-peut donc pas être contrôlée par Railway ; `plan` lit l'état sans rien créer, `apply` crée. Rien n'a été
-préparé ici (décision §12).
+peut donc pas être contrôlée par Railway ; `plan` lit l'état sans rien créer, `apply` crée. Préparation
+faite depuis : §11.9.
 
 **Effet sur la réception (`docs/RECEPTION_RAILWAY.md` R1).**
 - *Interface* : R1 telle qu'écrite. Chaque réglage de §11.1 est saisi à la main et relevé au procès-verbal
@@ -453,6 +460,174 @@ pré-déploiement n'en dit rien. Vérification : `docs/RECEPTION_RAILWAY.md` R1.
 `migrer` n'est pas concerné. Seules les variables qui reçoivent une valeur sont à créer, comme l'indique
 l'exemple (« ne renseigner que le fournisseur retenu »).
 
+### 11.9 Infrastructure as Code, périmètre K11 (préparé le 2026-10-28)
+
+**Décision de travail du propriétaire, 2026-10-28 : Infrastructure as Code en TypeScript, périmètre
+limité.** Aucun secret dans Git ; les paramètres non couverts restent dans l'interface ; **aucun `apply`
+automatique** ; tout `apply` exige un `plan`, une revue et une autorisation distincte du propriétaire. K11
+n'est pas résolu au-delà de cette préparation locale.
+
+Fichier : `.railway/railway.ts`, écrit à la main d'après la référence (aucune commande de la CLI Railway,
+ni `init`, ni `pull`, ni `migrate`). Vérifié hors dépôt, sans compte Railway : types (paquet `railway` 3.16.0,
+TypeScript 5.9.3, mode strict) et graphe compilé par le SDK (évalué hors CLI). **Jamais évalué par Railway :
+aucun `plan`, aucun `apply`.** Aucun `package.json` ni `node_modules` n'est ajouté au dépôt.
+
+Statuts : **CONFIRMÉ** (écrit dans la documentation Railway relue le 2026-10-28, ou constaté localement) ;
+**PRÉPARÉ** (dans le fichier) ; **NON VÉRIFIÉ** (dépend du moteur de la CLI ou de Railway) ; **NON EXÉCUTÉ**.
+
+#### 11.9.1 Partial nommé : sémantique relue à la source
+
+Page `/infrastructure-as-code`, « Multi-repo projects » et « Ownership rules » ; page `/cli/config`,
+« Manage partial ownership » (**CONFIRMÉ**) :
+- « A named partial only deletes resources it owns. Resources owned by other partials, or not yet owned by
+  any partial, are left alone when they're missing from your file. »
+- « The first `railway config apply` from a partial claims ownership of every resource the file declares. The
+  apply runs even when the plan shows no configuration changes, so that the claim is recorded. »
+- un fichier qui déclare une ressource possédée par un autre partial échoue ; une fois un partial nommé dans
+  l'environnement, un fichier sans export `partial` y échoue (« This environment already has named IaC
+  partials ») ; un planning de tout le projet exige que toute propriété nommée soit libérée ;
+- renommer l'export ne transfère pas la propriété ; elle est enregistrée sur l'environnement
+  (`railway config partials list`) ; `release` et `transfer` ne changent que la propriété ;
+- nom : 1 à 64 caractères parmi `a-z`, `A-Z`, `0-9`, `.`, `_`, `-` ;
+- Railway présente les partials comme réservés aux dépôts séparés : « Named partials are a last resort for
+  split repositories, not the default ». Ici, le partial sert à **limiter** ce que le fichier possède ; la
+  sémantique citée est générale, elle ne dépend pas du nombre de dépôts.
+
+**Pourquoi un partial nommé est indispensable.** Sans export `partial`, le fichier décrit tout le projet et
+« omitting a resource means deleting it » : le service PostgreSQL, non déclaré, serait supprimé au premier
+`apply`.
+
+**Limite de la protection.** Les adresses possédées sont de type `service`, `database`, `volume`, `bucket`,
+`group` (types du SDK 3.16.0, `ResourceAddress`). Une variable n'est pas une ressource : le partial ne dit
+**rien** du sort des variables d'un service qu'il possède (§11.9.4).
+
+#### 11.9.2 Ce que le partial `cpl-produit` possède ou non
+
+| Ressource | Partial `cpl-produit` | Statut |
+|---|---|---|
+| `service.cpl-produit` : une réplique, volume sur `/data`, pré-déploiement, `/health`, 8 variables (2 littérales, 6 `preserve()`) | **possédé** dès le premier `apply` | PRÉPARÉ ; NON VÉRIFIÉ sur Railway |
+| `volume.cpl-produit-data`, monté sur `/data` | **possédé** dès le premier `apply` | PRÉPARÉ ; NON VÉRIFIÉ sur Railway |
+| Service PostgreSQL | **non possédé** : non déclaré, laissé tel quel (option A du §11.9.5, décision ouverte) | CONFIRMÉ (sémantique) ; NON VÉRIFIÉ sur Railway |
+| Toute autre ressource de l'environnement (cible de restauration, futur stockage, autres services) | non possédée tant qu'elle n'est pas déclarée | CONFIRMÉ (sémantique) |
+| Adresse générée, domaine, proxy TCP | rien de déclaré (« Generated Railway service domains are not included ») | CONFIRMÉ |
+
+Graphe compilé localement (SDK 3.16.0, hors CLI) : partial `cpl-produit`, deux ressources exactement
+(`service.cpl-produit`, `volume.cpl-produit-data`), aucune commande de démarrage, aucune source, aucun domaine.
+
+#### 11.9.3 Conséquences d'une suppression dans le fichier
+
+| Modification du fichier | Effet au prochain `apply` | Statut |
+|---|---|---|
+| Retrait du service `cpl-produit` | service supprimé (ressource possédée) | CONFIRMÉ (« Removing `db` … deletes the database on the next … apply ») |
+| Retrait du volume, de son montage, réduction de `sizeMB`, changement de placement | traité comme destructif ; les données de `/data` (base VIR chiffrée, médias, copies de sauvegarde) sont perdues, et « l'effacement d'un volume supprime ses sauvegardes » (§11.5) | CONFIRMÉ |
+| Retrait d'une variable | « deleting a service or variable » est un changement destructif | CONFIRMÉ |
+| Retrait d'un réglage (`preDeploy`, `healthcheck`, `replicas`) | effet d'un champ omis **non documenté** (effacement ou maintien) ; « Clearing the pre-deploy command also clears its timeout » | NON VÉRIFIÉ : à lire dans le `plan` |
+| Retrait de l'export `partial` | le fichier devient « tout le projet » ; refusé tant qu'une propriété nommée existe ; s'il était accepté, PostgreSQL serait supprimé | CONFIRMÉ (refus documenté) |
+| Renommage du partial | la propriété reste à l'ancien nom ; le fichier échoue sur les ressources déjà possédées | CONFIRMÉ |
+
+Les changements destructifs sont signalés avant confirmation ; hors mode interactif, ils exigent
+`--confirm-destructive`. Cela ne remplace pas la revue : `apply --json` applique les changements non
+destructifs **sans confirmation** (`/cli/config`).
+
+#### 11.9.4 Variables et secrets
+
+| Variable | Déclaration | Fondement | Statut |
+|---|---|---|---|
+| `VIR_PROVIDER_MODE` | littérale `"real"` | K1 : variable du service, vérifiable en revue de Git | PRÉPARÉ |
+| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | littérale `"15"` | « user-provided configuration variable » (page `/deployments/deployment-teardown`) ; aucun champ IaC documenté pour le délai d'arrêt | PRÉPARÉ ; effet NON VÉRIFIÉ |
+| `DATABASE_URL` | `preserve()` ; valeur composée saisie dans l'interface | une chaîne qui assemble des références (`postgresql+psycopg2://${{Postgres.PGUSER}}:…`) n'est pas documentée en IaC : le SDK la compile en littérale, sans dire si Railway l'interprète ; `db.env.DATABASE_URL` donnerait `postgresql://` nu, inutilisable (§5) | PRÉPARÉ ; NON VÉRIFIÉ |
+| `PI_PUBLIC_ORIGIN` | `preserve()` | dépend de l'adresse attribuée par Railway | PRÉPARÉ |
+| `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` | `preserve()` ; valeurs saisies et scellées dans l'interface | aucun moyen documenté de créer ou sceller un secret depuis le fichier | PRÉPARÉ |
+| Fournisseur VIR (`VIR_REGCHECK_*`, `VIR_VINCARIO_*`), `PI_CONSERVATION_*`, `SAUVEGARDE_EXTERNE_SCRIPT`, `PGDR_V1_MANIFEST`, `CPL_MAINTENANCE` | **non déclarées** | sans valeur décidée ; une variable du fournisseur VIR créée vide empêche VIR de démarrer (§11.8) | — |
+| Variables de l'image (Dockerfile), `PORT` | non déclarées | fixées par l'image ; `PORT` injecté par Railway | — |
+
+`preserve()` (référence) : « keep the value that is already set in Railway », « mainly used for imported
+secrets whose values are not available to the CLI » ; `pull` rend les valeurs existantes en `preserve()` « so
+they stay on Railway instead of being written into source », et « Sealed variables stay as `preserve()` ».
+Le SDK le compile en `{ "type": "preserve" }`, sans valeur ; le reste est décidé par la CLI (« The IaC engine
+now ships in the CLI, not the TypeScript SDK », message du SDK 3.16.0).
+
+**Non établi à la source (conditions préalables au premier `apply`) :**
+1. Ce que fait un `apply` d'une variable présente sur Railway mais **absente** de `env`. Indices seulement :
+   suppression d'une variable classée destructive, option `pull --omit-preserved-variables` (« Omit unknown
+   variables instead of rendering `preserve()` »). Conséquence de prudence : toute variable posée dans
+   l'interface doit figurer dans le fichier (littérale ou `preserve()`) **avant** le `apply` suivant. En
+   particulier, **aucun `apply` pendant une maintenance** : `CPL_MAINTENANCE=1` (restauration, §7) n'est pas
+   déclaré et pourrait être retiré, ce qui relancerait le montage pendant la restauration.
+2. Ce que fait `preserve()` sur une variable qui **n'existe pas encore** (création vide, erreur ou absence).
+   Les six variables `preserve()` doivent donc exister, avec leur valeur, avant le premier `apply`, ou le
+   `plan` doit montrer explicitement leur sort.
+
+Interdits : `railway config pull --include-variables` (« writes non-sealed values, including secrets that were
+never sealed, into `.railway/railway.ts` ») ; tout identifiant de registre dans le fichier (le type
+`deploy.registryCredentials` du SDK n'est pas documenté et y écrirait un secret) ; aucune valeur affichée par
+`plan --show-values` ou `--decrypt-variables` dans un rapport ou un journal.
+
+#### 11.9.5 Réglages : déclarés ou laissés à l'interface
+
+| Élément | Traitement | Statut |
+|---|---|---|
+| Service `cpl-produit` | `service("cpl-produit", …)` | PRÉPARÉ |
+| Réplique unique | `replicas: 1` | PRÉPARÉ |
+| Volume `/data` | `volume("cpl-produit-data")` et `volumeMounts`, **sans** `region` ni `sizeMB` (non décidés ; taille liée au forfait, §11.3) ; valeur retenue par Railway en leur absence : non documentée | PRÉPARÉ ; NON VÉRIFIÉ |
+| Pré-déploiement | `preDeploy: "/opt/cpl-produit/src/pi/deploy/railway/taches.sh migrer"` (chaîne du §11.1, sans enveloppe), compilé en tableau d'un élément ; forme d'appel par Railway non documentée (K12, R1.5) | PRÉPARÉ ; NON VÉRIFIÉ |
+| Délai du pré-déploiement | interface (non documenté en IaC ; le champ n'apparaît qu'une fois la commande saisie) ; valeur non fixée (K12) | interface |
+| Contrôle de santé | `healthcheck: "/health"`, délai par défaut (non déclaré) | PRÉPARÉ |
+| Commande de démarrage | **non déclarée** ; le SDK n'émet aucun `startCommand`. Effet de l'omission quand une commande existe déjà : **non documenté** ; R1.3 reste obligatoire | CONFIRMÉ (graphe local) ; NON VÉRIFIÉ |
+| Source (image privée) et identifiants du registre | **source omise** : « Omit `source` when `.railway/railway.ts` should manage service settings but not declare a GitHub repository or Docker image ». Le SDK compile alors un service `empty`. À la création d'un service qui n'existe pas encore : service sans source attendu, non documenté. Image et identifiants (forfait Pro) saisis dans l'interface ; registre non décidé | PRÉPARÉ ; NON VÉRIFIÉ |
+| Politique de redémarrage | interface (défaut `On Failure`, 10) | interface |
+| Délai d'arrêt | variable littérale (§11.9.4) | PRÉPARÉ |
+| PostgreSQL privé | **non déclaré** (option A ci-dessous) ; « Public Access » interdit, contrôlé en R3.2 | décision ouverte |
+| Version PostgreSQL 17 | contrôle de réception R1.7 obligatoire | NON VÉRIFIÉ |
+| Domaine public | aucun | — |
+
+Champs présents dans les types du SDK 3.16.0 mais **absents de la documentation**, donc non utilisés :
+`deploy.restartPolicyType`, `restartPolicyMaxRetries`, `drainingSeconds`, `overlapSeconds`,
+`preDeployTimeoutSeconds`, `registryCredentials`, `sleepApplication` ; `backupSchedules` des montages.
+
+**PostgreSQL, deux options (aucune choisie par le propriétaire) :**
+- **A — laissé à l'interface (forme du fichier préparé).** Non possédé : aucun `apply` de ce partial ne peut le
+  supprimer. Gabarit Railway créé à la main ; `DATABASE_URL` en `preserve()`. Le fichier ne décrit pas la
+  base : sa reproduction sur un autre environnement (R7) reste manuelle.
+- **B — déclaré (`postgres("postgres")`).** Possédé dès le premier `apply` : retiré du fichier, il est supprimé
+  avec ses données au `apply` suivant (seule une sauvegarde externe permettrait de les retrouver). La
+  référence ne permet de choisir que la région, pas la version. **Le SDK 3.16.0 compile ce helper avec
+  l'image `ghcr.io/railwayapp-templates/postgres-ssl:18` (PostgreSQL 18)**, incompatible avec le
+  `pg_dump` 17 de l'image (§11.2) ; que Railway provisionne cette image (« Database provisioning is handled
+  by Railway product workflows ») n'est pas documenté.
+
+Dans les deux cas, la version du gabarit n'est pas documentée ; l'image du SDK laisse penser que le gabarit
+actuel est en version 18 (**indice, non établi**). R1.7 est donc décisif.
+
+#### 11.9.6 `plan` et `apply` futurs (NON EXÉCUTÉS)
+
+Préalables : autorisation distincte du propriétaire ; projet et environnement existants ; CLI Railway 5.42.1
+au moins (minimum exigé par le SDK 3.16.0) et `railway login`, `railway link`, sur le poste de l'exploitant ;
+SDK `railway` installé à la racine du dépôt, ce que la CLI exige (« Install the SDK from the repository root ») :
+ajout d'un `package.json` et d'un verrou, **non fait ici** (décision ouverte).
+
+1. `railway config partials list` : propriété actuelle de l'environnement.
+2. `railway config plan`, valeurs masquées ; sortie jointe au procès-verbal ; puis contrôle R1.0 de
+   `docs/RECEPTION_RAILWAY.md`.
+3. Autorisation écrite du propriétaire, pour ce `plan`.
+4. `railway config apply` **interactif** : il refait un `plan` et demande de confirmer les changements exacts ;
+   toute différence avec le `plan` relu : refuser et recommencer en 2. Un `apply` est rejeté si
+   l'environnement a changé depuis sa lecture (« stale plan »).
+5. `railway config partials list` : exactement `service.cpl-produit` et `volume.cpl-produit-data` au partial
+   `cpl-produit`.
+
+Interdits : `--yes`, `apply --json`, `--confirm-destructive` (sauf autorisation écrite visant la ligne
+destructive), `railway config init --force`, `pull --force` ou `migrate` sur ce fichier, tout `apply` pendant
+`CPL_MAINTENANCE=1`. Qu'un `apply` déclenche un déploiement n'est documenté que pour `tracing` : le traiter
+comme s'il pouvait déployer.
+
+**Flux GitHub Actions de Railway : non adopté.** « Merging is the approval » est contraire à « aucun `apply`
+automatique », et le flux exige un jeton de projet (`RAILWAY_TOKEN`), qui n'est pas créé. Aucun fichier
+`.github/workflows/`.
+
+Contrôles de réception encore nécessaires : R1.0 (nouveau), R1.3 (aucune commande de démarrage), R1.5 (forme
+du pré-déploiement, K12), R1.6 (`real`), R1.7 (PostgreSQL 17), R3.2 (PostgreSQL privé).
+
 ## 12. Décisions et conditions ouvertes (2026-10-28)
 
 Décisions du propriétaire nécessaires (aucune n'est prise ici) : forfait Railway et registre privé ;
@@ -465,7 +640,11 @@ d'entrée qu'elle ne couvre pas (unité systemd, lanceur appelé directement, co
 `create_production_app` sans lanceur). Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
 
 Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
-- **Méthode de configuration** (§11.7). Conséquences factuelles :
+- **Méthode de configuration (K11)** : décision de travail du propriétaire du 2026-10-28, Infrastructure as
+  Code en TypeScript, périmètre limité ; préparée localement (§11.9), **application Railway non autorisée**.
+  Restent ouverts : PostgreSQL déclaré ou laissé à l'interface (§11.9.5) ; ordre de création (interface puis
+  premier `apply`, ou `apply` d'abord) au vu des deux points non établis du §11.9.4 ; ajout du SDK au dépôt
+  (`package.json`, verrou) ; nom de l'environnement visé. Comparaison antérieure à la décision (§11.7) :
   - *interface* : aucun fichier ni outil supplémentaire ; réglages saisis à la main et relevés au
     procès-verbal ; reproduction sur un autre environnement (cible de restauration R7) à la main ;
   - *Infrastructure as Code* : un fichier `.railway/railway.ts` dans le dépôt PI, le paquet npm `railway` et la
@@ -499,3 +678,9 @@ Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
   https://docs.railway.com/variables (« Sealed variables ») , https://docs.railway.com/variables/reference ,
   https://docs.railway.com/builds/private-registries , https://docs.railway.com/deployments/deployment-teardown ,
   https://docs.railway.com/deployments/start-command ; relue : https://docs.railway.com/deployments/pre-deploy-command
+- relues le 2026-10-28 (K11, §11.9) : https://docs.railway.com/infrastructure-as-code ,
+  https://docs.railway.com/infrastructure-as-code/reference , https://docs.railway.com/cli/config ,
+  https://docs.railway.com/variables , https://docs.railway.com/deployments/deployment-teardown ,
+  https://docs.railway.com/deployments/pre-deploy-command , https://docs.railway.com/deployments/start-command ,
+  https://docs.railway.com/deployments/restart-policy , https://docs.railway.com/builds/private-registries ;
+  paquet npm `railway` 3.16.0 (types et code du SDK, lus hors dépôt)

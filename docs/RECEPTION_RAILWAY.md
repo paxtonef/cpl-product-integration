@@ -28,19 +28,46 @@ enregistrée chez Railway est requise) ; `T` = `/opt/cpl-produit/src/pi/deploy/r
 | R0.2 | Image reconstruite depuis le commit PI retenu (`deploy/railway/preparer_contexte.sh`, `docker build --platform linux/amd64`) | `COMPOSITION.installee` = commits de `deploy/COMPOSITION.env` et commit PI retenu |
 | R0.3 | Image transférée dans un registre **privé** | paquet privé, jamais public (GGM) |
 | R0.4 | Secrets générés sur un poste de confiance : `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` (32 caractères au moins) | jamais écrits dans Git ni un journal |
+| R0.5 | Décisions ouvertes de K11 (`docs/GUIDE_RAILWAY.md` §12) : PostgreSQL déclaré ou non, ordre de création, SDK ajouté au dépôt, environnement visé | écrites, datées |
 
 ## R1. Mise en place et mode du fournisseur (avant toute autre étape)
 
-Méthode de mise en place : **décision du propriétaire** (`docs/GUIDE_RAILWAY.md` §11.7, §12), à prendre
-avant R1. Config as Code (`railway.json` / `railway.toml`) n'est pas ouvert à un nouveau service.
-- *Interface* : les points 1 à 3 sont saisis à la main, et chaque réglage de §11.1 est relevé au procès-verbal.
-- *Infrastructure as Code* : les points 1 à 3 passent par `.railway/railway.ts` (commit revu),
-  `railway config plan` relu (aucune suppression, valeurs masquées), puis `railway config apply`. Restent
-  dans l'interface les réglages que la référence n'indique pas : identifiants du registre, saisie et
-  scellement des secrets, délai du pré-déploiement, politique de redémarrage. Le procès-verbal joint la sortie
-  du `plan`.
+Méthode de mise en place : Infrastructure as Code en TypeScript, périmètre limité (**décision de travail K11
+du propriétaire, 2026-10-28** ; `docs/GUIDE_RAILWAY.md` §11.9). Config as Code (`railway.json` /
+`railway.toml`) n'est pas ouvert à un nouveau service.
+- *Infrastructure as Code* : ce que `.railway/railway.ts` déclare (partial `cpl-produit` : service
+  `cpl-produit`, volume `/data`, réplique, pré-déploiement, `/health`, variables non secrètes et `preserve()`)
+  passe par le contrôle R1.0 puis `railway config apply`. Restent dans l'interface : source (image privée) et
+  identifiants du registre, saisie et scellement des secrets, `DATABASE_URL` composée, `PI_PUBLIC_ORIGIN`,
+  délai du pré-déploiement, politique de redémarrage, PostgreSQL (tant qu'il n'est pas déclaré), adresse
+  générée. Le procès-verbal joint la sortie du `plan`.
+- *Interface* (réglages non couverts, ou si le propriétaire renonce à K11) : saisis à la main, chaque réglage
+  de §11.1 relevé au procès-verbal.
 
 Les points 4 à 7 sont les mêmes avec les deux méthodes.
+
+### R1.0 Contrôle préalable à toute application (`railway config apply`)
+
+Avant **chaque** `apply`, y compris le premier. Les commandes de lecture (`partials list`, `plan`) exigent
+`railway login` et `railway link` : elles ne sont exécutées que dans le cadre d'une réception autorisée.
+Un seul point en ÉCHEC : **aucun `apply`**.
+
+| # | Contrôle | Attendu |
+|---|---|---|
+| R1.0.1 | Fichier appliqué | `.railway/railway.ts` au commit relevé (`git --no-pager log -1 -- .railway`), revu ; export `partial = "cpl-produit"` présent ; aucun autre fichier dans `.railway/` |
+| R1.0.2 | Environnement visé | nom de l'environnement affiché par le `plan` (« Environment … ») = environnement autorisé par le propriétaire ; jamais un environnement de restauration en cours (`CPL_MAINTENANCE=1`) |
+| R1.0.3 | Propriété (`railway config partials list`) | avant le premier `apply` : aucune propriété nommée, ou seulement `cpl-produit` ; après : exactement `service.cpl-produit` et `volume.cpl-produit-data` |
+| R1.0.4 | Lecture du `plan` (`railway config plan`, valeurs masquées, sortie jointe au procès-verbal) | chaque ligne lue et expliquée |
+| R1.0.5 | Ressources créées | seulement `service.cpl-produit` et `volume.cpl-produit-data`, et seulement s'ils n'existent pas encore ; aucun service PostgreSQL créé (non déclaré) |
+| R1.0.6 | Ressources modifiées | seulement les réglages du fichier (réplique 1, `/data`, pré-déploiement `T migrer`, `/health`) ; aucune **commande de démarrage** posée ni changée ; aucune **source** ni identifiant de registre modifié ; aucun domaine |
+| R1.0.7 | Ressources supprimées ou remplacées | **aucune** : `0 to destroy` ; aucun volume détaché, réduit ou déplacé ; aucune ligne marquée destructive |
+| R1.0.8 | Variables littérales | `VIR_PROVIDER_MODE` = `real`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` = `15` (valeurs lisibles dans Git ; `--show-values` inutile) |
+| R1.0.9 | Variables et secrets préservés | `DATABASE_URL`, `PI_PUBLIC_ORIGIN`, `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` : déjà présents sur le service (secrets scellés) et **inchangés** dans le `plan` ; aucune variable supprimée, ni créée vide ; toute variable posée dans l'interface absente du fichier : **ÉCHEC** (ajouter `preserve()`, nouveau commit, nouveau `plan`) — sort d'une variable absente du fichier et de `preserve()` sur une variable inexistante non établis (`docs/GUIDE_RAILWAY.md` §11.9.4) |
+| R1.0.10 | Aucune valeur exposée | aucune sortie de `--show-values` ou `--decrypt-variables` jointe ; aucun secret dans le procès-verbal |
+| R1.0.11 | Autorisation | **autorisation explicite et écrite du propriétaire**, datée, visant ce `plan` (commit et environnement) ; un `plan` revu ne vaut pas autorisation |
+| R1.0.12 | Mode d'application | `railway config apply` interactif ; les changements confirmés sont identiques au `plan` relu (sinon refus, retour en R1.0.4) ; ni `--yes`, ni `--json`, ni `--confirm-destructive` ; aucune CI |
+
+Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant tout déploiement.
 
 1. Projet Railway ; service PostgreSQL du projet (gabarit maintenu par Railway). **Ne pas ajouter « Public
    Access »** (proxy TCP public) à PostgreSQL.
