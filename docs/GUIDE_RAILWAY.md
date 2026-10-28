@@ -179,8 +179,10 @@ est pas écrit est marqué **à vérifier sur Railway** ; rien n'a été créé 
 
 ### 11.1 Réglages du service applicatif `cpl-produit`
 
-La configuration par fichier (`railway.json` / `railway.toml`) est **déclarée obsolète** par Railway (services
-existants jusqu'au 2026-12-01) ; aucun fichier de ce type n'est ajouté. Les réglages se font dans le service :
+La configuration par fichier (`railway.json` / `railway.toml`) est **déclarée obsolète** par Railway et
+**fermée aux nouveaux services** (lu dans sa documentation le 2026-10-28 ; voir §11.7) ; aucun fichier de ce type
+n'est ajouté. La méthode (interface ou Infrastructure as Code) est une décision du propriétaire (§11.7, §12).
+Réglages du service, quelle que soit la méthode :
 
 | Réglage | Valeur préparée | Fondement |
 |---|---|---|
@@ -188,7 +190,7 @@ existants jusqu'au 2026-12-01) ; aucun fichier de ce type n'est ajouté. Les ré
 | Répliques | 1 | un volume interdit les répliques ; sessions PGDR en mémoire (un seul processus PI) |
 | Volume | un seul, monté sur `/data` | un volume par service ; courte interruption au redéploiement |
 | Commande de démarrage | aucune (point d'entrée de l'image, `demarrer.sh`) | — |
-| Commande de pré-déploiement | `/opt/cpl-produit/src/pi/deploy/railway/taches.sh migrer` | conteneur séparé, **volume non monté**, réseau privé et variables disponibles ; pas de nouvel essai ; échec = déploiement arrêté ; sans délai par défaut (1 à 3600 s réglables) |
+| Commande de pré-déploiement | `/opt/cpl-produit/src/pi/deploy/railway/taches.sh migrer` | conteneur séparé, **volume non monté**, réseau privé et variables disponibles ; pas de nouvel essai ; échec = déploiement arrêté ; sans délai par défaut (1 à 3600 s réglables) ; `migrer` essayé sans volume, réussi, à condition que la commande remplace le point d'entrée (§11.8) |
 | Contrôle de santé | chemin `/health`, délai par défaut (300 s) | appelé **au déploiement seulement**, hôte `healthcheck.railway.app`, réponse 2xx attendue, sur `PORT` ; PI ne filtre pas l'hôte |
 | Politique de redémarrage | `On Failure` (défaut, 10 redémarrages) | le lanceur sort en code 1 si un service tombe, en code 0 sur SIGTERM : un arrêt demandé n'est pas relancé ; au-delà de la limite : état `Crashed` et notification |
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | 15 | délai entre SIGTERM et SIGKILL ; le défaut n'est plus indiqué dans la page relue (0 d'après la lecture du 2026-10-20) : posé explicitement |
@@ -273,6 +275,131 @@ externe.
 
 Les essais locaux (HTTP derrière un proxy fictif) **ne valident pas** la terminaison TLS de Railway.
 
+### 11.7 Méthode de configuration : interface ou Infrastructure as Code (lu le 2026-10-28)
+
+Lecture seule de la documentation officielle (sources en fin de document), sans connexion au compte ni
+commande Railway. **Aucun fichier de configuration Railway n'est ajouté** : le choix de méthode est une
+décision du propriétaire (§12).
+
+**Faits documentés.**
+
+- *Config as Code* (`railway.json` / `railway.toml`) : « Config as Code is deprecated » ; « Existing
+  `railway.json` / `railway.toml` files continue to work for services that already use them until
+  **2026-12-01** (hard cutoff). New services cannot opt into Config as Code » (`/config-as-code`). La page de
+  référence dit « legacy services » ; la page Infrastructure as Code précise « existing (legacy) services » et
+  « Existing Config as Code files stop being read on 2026-12-01 ». Un service *hérité* est donc un service
+  existant qui utilise déjà un tel fichier. Le service `cpl-produit` n'existe pas : ce serait un nouveau
+  service, auquel Config as Code **n'est pas ouvert**, avant comme après cette date.
+- *Infrastructure as Code* : un seul fichier par projet, `.railway/railway.ts` (TypeScript, « generally
+  available » ; `.py` et `.go` en bêta), qui décrit services, bases, volumes, domaines personnalisés,
+  variables et répliques d'un environnement. Il s'appuie sur le paquet npm `railway` (`railway/iac`). Il est
+  évalué par la CLI Railway, après `railway login` et `railway link` :
+  - `railway config plan` « only reads Railway state » et affiche les changements, valeurs des variables
+    masquées par défaut ;
+  - `railway config apply` applique après confirmation ; les changements destructifs sont signalés et exigent
+    `--confirm-destructive` hors mode interactif.
+  - « Railway doesn't read `.railway/` during deploys » : rien n'est appliqué au déploiement.
+  - Dans un fichier unique, « omitting a resource means deleting it ». Un service géré par Config as Code doit
+    être migré avant de passer en Infrastructure as Code (`railway config migrate`) : sans objet ici, aucun
+    service n'existant.
+
+**Réglages préparés (§11.1, §11.2) et Infrastructure as Code** (référence `/infrastructure-as-code/reference`) :
+
+| Réglage | Déclarable dans `.railway/railway.ts` | Sinon |
+|---|---|---|
+| Image privée | source `image("<registre>/<image>:<tag>")` : **oui** | identifiants du registre (forfait Pro) : **non indiqués** par la référence ; documentés seulement dans l'interface (Settings → Source → Registry Credentials) |
+| Une réplique | `replicas: 1` : **oui** | — |
+| Volume `/data` | `volume(nom, { region, sizeMB })` et `volumeMounts: { "/data": … }` : **oui** | réduction, détachement ou suppression traités comme destructifs |
+| Pré-déploiement | `preDeploy: "<commande>"` : **oui** | délai du pré-déploiement : **non indiqué** (réglage de l'interface, page `/deployments/pre-deploy-command`) |
+| Contrôle de santé | `healthcheck: "/health"`, `healthcheckTimeout` : **oui** | — |
+| Politique de redémarrage | **non indiquée** par la référence (Config as Code avait `restartPolicyType`) | interface ; le défaut documenté (`On Failure`, 10) est la valeur préparée |
+| Délai d'arrêt | aucun champ dédié **indiqué** ; `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` est une variable de service documentée | déclarable comme variable littérale `env` (déduction : une variable de service) |
+| Variables non secrètes | `env: { NOM: "valeur" }`, références `db.env.NOM`, `ctx.shared.NOM` : **oui** | `DATABASE_URL` composée (`postgresql+psycopg2://${{Postgres.PGUSER}}:…`) : une chaîne qui assemble plusieurs références **n'est pas indiquée** |
+| PostgreSQL | `postgres("postgres")` : **oui** (« Database provisioning is handled by Railway product workflows ») | version et accès public : **non indiqués** |
+| Réseau privé | rien à déclarer : réseau de l'environnement ; référence `RAILWAY_PRIVATE_DOMAIN` montrée | — |
+| Domaine | domaines personnalisés `domains: [...]` : **oui** ; « Generated Railway service domains are not included » | adresse Railway générée : interface |
+| Proxy TCP | **non indiqué** | interface |
+
+**Secrets.** Ce que dit la documentation :
+- `preserve()` signifie « keep the value that is already set in Railway » ;
+- `railway config pull --include-variables` écrit dans le fichier les valeurs non scellées, secrets compris ;
+  « Sealed variables stay as `preserve()` » ;
+- une variable se scelle dans l'interface (menu de la variable, « Seal ») ; une valeur scellée n'est « never
+  visible in the UI nor can it be retrieved via the API », et un scellement ne se défait pas.
+
+La documentation **n'indique pas** comment créer ou sceller un secret depuis le fichier. Une valeur littérale
+dans `env` serait écrite dans Git, ce que ce dépôt interdit pour un secret. Hypothèse, non vérifiée : secrets
+saisis et scellés dans l'interface, puis déclarés `preserve()` dans le fichier.
+
+**Préparer sans rien créer.** Rédiger `.railway/railway.ts` ne crée aucune ressource. En revanche, l'évaluer
+exige le paquet npm `railway` (téléchargement), et le comparer à Railway (`railway config plan`) exige une
+connexion (`railway login`, `railway link`) à un projet existant. Une définition préparée hors connexion ne
+peut donc pas être contrôlée par Railway ; `plan` lit l'état sans rien créer, `apply` crée. Rien n'a été
+préparé ici (décision §12).
+
+**Effet sur la réception (`docs/RECEPTION_RAILWAY.md` R1).**
+- *Interface* : R1 telle qu'écrite. Chaque réglage de §11.1 est saisi à la main et relevé au procès-verbal
+  (R1.3). Aucun fichier, aucun outil de plus que `railway ssh`. Config as Code n'étant pas ouvert à un
+  nouveau service, aucun fichier ne peut compléter l'interface.
+- *Infrastructure as Code* :
+  - R1.1 à R1.3 deviennent : fichier `.railway/railway.ts` dans le dépôt PI (commit et revue), paquet `railway`
+    et CLI Railway sur le poste de l'exploitant, `railway login` et `railway link` (le projet doit exister),
+    `railway config plan` relu (aucune suppression attendue), puis `railway config apply` ;
+  - restent dans l'interface : identifiants du registre, secrets (saisie et scellement), délai du
+    pré-déploiement, politique de redémarrage et adresse générée, tant que la référence ne les indique pas ;
+  - toute ressource du projet absente du fichier serait supprimée au prochain `apply`.
+
+### 11.8 Pré-déploiement sans volume (essai du 2026-10-28)
+
+Fait Railway, relu le 2026-10-28 (`/deployments/pre-deploy-command`) :
+- « Pre-deploy commands execute in a separate container from your application. Changes to the filesystem are
+  not persisted and volumes are not mounted. »
+- « They execute within your private network and have access to your application's environment variables. »
+- La page ne dit ni sous quel utilisateur la commande s'exécute, ni comment elle se combine avec l'`ENTRYPOINT`
+  de l'image. Pour la commande de *démarrage*, la page `/deployments/start-command` indique qu'elle « overrides
+  the image's `ENTRYPOINT` ».
+
+Essai local, image `cpl-produit:d91b695-essai`, PostgreSQL 17.11 jetable, réseau Docker interne, conteneur
+**sans aucun volume ni dossier monté**, l'image ne déclarant aucun volume. `/data` n'existe pas dans
+l'image. Variables : noms de `deploy/railway/variables.exemple`, valeurs fictives.
+
+| Point | Constat | Statut |
+|---|---|---|
+| `taches.sh migrer` donné **à la place** du point d'entrée (comme une commande de démarrage) | code 0 ; CPL `031 (head)`, `pi_auth` versions 1 à 4 ; aucune écriture dans le système de fichiers du conteneur (`docker diff` vide), rien sous `/data` | **RÉUSSI** |
+| Deuxième, troisième et quatrième exécutions | code 0 ; aucune migration rejouée ; versions inchangées | **RÉUSSI** (idempotente) |
+| Dépendances à `/data` | aucune : `migrer` n'utilise ni `VIR_DATABASE_PATH`, ni `PI05_MEDIA_STORAGE_DIR`, ni `SAUVEGARDES_DIR`, ni `MONTAGE_DIR`, ni le verrou des tâches (`verrou` n'entoure pas `migrer`) | **RÉUSSI** |
+| Utilisateur | `taches.sh` démarre en root (uid 0), puis toutes les commandes de migration tournent en uid 10001 (`cpl-produit`) | **RÉUSSI** localement |
+| Démarrage normal ensuite, avec volume | « Montage prêt … (real) » ; `taches.sh verifier` : migrations à la tête, `pi_auth` présent, `/data` point de montage ; 2 BLOQUANTS attendus (conservation, sauvegarde externe) ; arrêt en code 0 | **RÉUSSI**, inchangé |
+| `taches.sh migrer` donné **en arguments** du point d'entrée (`demarrer.sh taches.sh migrer`) | `demarrer.sh` ignore ses arguments : `migrer` n'est **pas** exécuté. Le montage complet (VIR, PGDR, PI) démarre dans le conteneur de pré-déploiement, écrit `/data/…` dans le système de fichiers éphémère, puis ne s'arrête pas (arrêté par l'essai après 90 s) | voir ci-dessous |
+| Combinaison réelle chez Railway (point d'entrée remplacé ou non), utilisateur, variables effectivement injectées, réseau privé | non documentés ou propres à Railway | **NON VÉRIFIABLE LOCALEMENT** |
+
+Test : `tests/test_railway_infra.py::test_the_pre_deploy_migration_needs_no_volume_and_can_run_twice` exécute
+`taches.sh migrer` deux fois, tous les chemins `/data` pointant vers un dossier absent. Il vérifie que ce
+dossier n'est pas créé et que la base est à la tête, inchangée la seconde fois. Il échoue si `migrer` passe
+sous le verrou des tâches.
+
+**Conséquence, si Railway passait la commande en arguments du point d'entrée** (non vérifiable ici) :
+- aucune migration ;
+- sans délai de pré-déploiement, la page indique qu'une commande qui ne se termine pas « will hold your
+  deployment in progress » ;
+- avec un délai, le déploiement échoue à son expiration.
+
+Options, sans choix ici (§12) :
+1. Contrôler à la réception (`docs/RECEPTION_RAILWAY.md` R1.5) le journal du pré-déploiement :
+   `pi_auth schema version 4` et `031 (head)`, sans « Montage prêt ». Le délai du pré-déploiement (1 à 3600 s)
+   fait alors échouer un pré-déploiement qui ne se termine pas, au lieu de le laisser en cours.
+2. Faire exécuter par `demarrer.sh` une commande reçue en arguments : modification d'un script de `deploy/`.
+3. Remplacer l'`ENTRYPOINT` de l'image par une commande de démarrage du service : modification de l'image et
+   des réglages.
+
+**Variables vides.** Créer **vides** les variables du fournisseur VIR de l'exemple (`VIR_REGCHECK_ENABLED`,
+`VIR_REGCHECK_TIMEOUT_MS`, `VIR_VINCARIO_ENABLED`, `VIR_VINCARIO_TIMEOUT_MS`) empêche VIR de démarrer :
+- VIR refuse une chaîne vide pour un booléen ou un entier ;
+- le lanceur s'arrête en code 1 (« Service non joignable »), constaté en conteneur.
+
+`migrer` n'est pas concerné. Seules les variables qui reçoivent une valeur sont à créer, comme l'indique
+l'exemple (« ne renseigner que le fournisseur retenu »).
+
 ## 12. Décisions et conditions ouvertes (2026-10-28)
 
 Décisions du propriétaire nécessaires (aucune n'est prise ici) : forfait Railway et registre privé ;
@@ -281,6 +408,20 @@ temporaire) ; stockage externe des sauvegardes (fournisseur, chiffrement, durée
 éventuelle des sauvegardes natives ; durées `PI_CONSERVATION_*` ; garde contre le mode simulé (fixer `real`
 dans l'image, ou faire refuser au lanceur un mode absent en production) ; fournisseur VIR, droits d'usage et
 commit de gouvernance VIR ; domaine. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
+
+Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
+- **Méthode de configuration** (§11.7). Conséquences factuelles :
+  - *interface* : aucun fichier ni outil supplémentaire ; réglages saisis à la main et relevés au
+    procès-verbal ; reproduction sur un autre environnement (cible de restauration R7) à la main ;
+  - *Infrastructure as Code* : un fichier `.railway/railway.ts` dans le dépôt PI, le paquet npm `railway` et la
+    CLI Railway avec `railway login` ; `plan` et `apply` exigent une connexion ; une ressource absente du
+    fichier est supprimée au prochain `apply` ; registre, secrets, délai du pré-déploiement et politique de
+    redémarrage restent dans l'interface tant que la référence ne les indique pas ;
+  - *Config as Code* : non ouvert à un nouveau service ; il cesse d'être lu le 2026-12-01.
+- **Forme d'appel du pré-déploiement** (§11.8) : si Railway ne remplace pas le point d'entrée, `migrer` n'est
+  pas exécuté et le pré-déploiement ne se termine pas. Options : contrôle à la réception avec un délai de
+  pré-déploiement, `demarrer.sh` exécutant ses arguments, ou commande de démarrage à la place de
+  l'`ENTRYPOINT`. Valeur du délai du pré-déploiement : non fixée.
 
 ## Sources (documentation Railway consultée le 2026-10-20 ; relue le 2026-10-28)
 
@@ -297,3 +438,9 @@ commit de gouvernance VIR ; domaine. Vérifications à faire sur Railway : `docs
   https://docs.railway.com/deployments/restart-policy , https://docs.railway.com/deployments/pre-deploy-command ,
   https://docs.railway.com/guides/postgresql , https://docs.railway.com/reference/backups ,
   https://docs.railway.com/networking/private-networking/how-it-works , https://docs.railway.com/networking/public-networking
+- lues le 2026-10-28 (complément, §11.7 et §11.8) : https://docs.railway.com/config-as-code ,
+  https://docs.railway.com/config-as-code/reference , https://docs.railway.com/infrastructure-as-code ,
+  https://docs.railway.com/infrastructure-as-code/reference , https://docs.railway.com/cli/config ,
+  https://docs.railway.com/variables (« Sealed variables ») , https://docs.railway.com/variables/reference ,
+  https://docs.railway.com/builds/private-registries , https://docs.railway.com/deployments/deployment-teardown ,
+  https://docs.railway.com/deployments/start-command ; relue : https://docs.railway.com/deployments/pre-deploy-command

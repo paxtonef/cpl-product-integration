@@ -30,17 +30,35 @@ enregistrée chez Railway est requise) ; `T` = `/opt/cpl-produit/src/pi/deploy/r
 
 ## R1. Mise en place et mode du fournisseur (avant toute autre étape)
 
+Méthode de mise en place : **décision du propriétaire** (`docs/GUIDE_RAILWAY.md` §11.7, §12), à prendre
+avant R1. Config as Code (`railway.json` / `railway.toml`) n'est pas ouvert à un nouveau service.
+- *Interface* : les points 1 à 3 sont saisis à la main, et chaque réglage de §11.1 est relevé au procès-verbal.
+- *Infrastructure as Code* : les points 1 à 3 passent par `.railway/railway.ts` (commit revu),
+  `railway config plan` relu (aucune suppression, valeurs masquées), puis `railway config apply`. Restent
+  dans l'interface les réglages que la référence n'indique pas : identifiants du registre, saisie et
+  scellement des secrets, délai du pré-déploiement, politique de redémarrage. Le procès-verbal joint la sortie
+  du `plan`.
+
+Les points 4 à 7 sont les mêmes avec les deux méthodes.
+
 1. Projet Railway ; service PostgreSQL du projet (gabarit maintenu par Railway). **Ne pas ajouter « Public
    Access »** (proxy TCP public) à PostgreSQL.
 2. Service `cpl-produit` depuis l'image privée, une réplique ; volume monté sur `/data`.
 3. Réglages et variables : `docs/GUIDE_RAILWAY.md` §11 et `deploy/railway/variables.exemple`, dont
    `VIR_PROVIDER_MODE=real`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15`, `DATABASE_URL` composée en
    `postgresql+psycopg2://` depuis les variables de référence du service PostgreSQL, et
-   `SAUVEGARDE_EXTERNE_SCRIPT` si le stockage externe est prêt.
+   `SAUVEGARDE_EXTERNE_SCRIPT` si le stockage externe est prêt. Ne créer que les variables qui reçoivent une
+   valeur. Une variable du fournisseur VIR créée vide (`VIR_*_ENABLED`, `VIR_*_TIMEOUT_MS`) empêche VIR de
+   démarrer (constaté en conteneur, `docs/GUIDE_RAILWAY.md` §11.8).
 4. Exposition : selon la décision du propriétaire (§12 du guide). Sans adresse publique, la réception se fait
    par `ssh` seulement (R2 à R7) ; l'étape R9 (bord HTTPS) attend l'adresse.
 5. Déploiement : commande de pré-déploiement `T migrer` (CPL `031 (head)`, `pi_auth` v4) ; contrôle de santé
-   `/health` au déploiement.
+   `/health` au déploiement. Journal du pré-déploiement, à joindre au procès-verbal : il doit se terminer par
+   `pi_auth schema version 4` puis `031 (head)`, sans ligne « Montage prêt » ni « Avertissement : politique de
+   conservation ». Une telle ligne signifie que Railway a passé la commande en arguments du point d'entrée :
+   `migrer` n'a pas été exécuté (`docs/GUIDE_RAILWAY.md` §11.8) → **ÉCHEC, arrêt de la réception**. Délai du
+   pré-déploiement : selon la décision du propriétaire (§12 du guide) ; sans délai, un tel pré-déploiement reste
+   en cours sans fin.
 6. **Contrôle du mode, premier contrôle après le déploiement :**
    `ssh curl -s http://127.0.0.1:8001/health` → `provider_mode` **`real`**. Toute autre valeur (dont
    `simulated`) : **ÉCHEC, arrêt de la réception**, redéploiement après correction de la variable.
