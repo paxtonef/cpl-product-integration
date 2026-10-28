@@ -27,6 +27,12 @@ where = ["src"]
 #   scripts/lancer_montage.sh, non-production mode, PI_DIALOGUE_HISTORIQUE=1, same DATABASE_URL:
 #     python -m pytest -m legacy_dialogue
 #   Both together (485 tests): python -m pytest -m "legacy_dialogue or not legacy_dialogue"
+# macOS note (test_railway_infra.py::test_a_fresh_backup_is_verified_without_change_and_each_alteration_is_refused):
+#   observed in one trial session on macOS, medias.tar held extra ._* entries (5 files instead of 2), added by
+#   tar because of the com.apple.provenance attribute; with COPYFILE_DISABLE=1 the test passed (7/7). Not
+#   reproduced in the owner's terminal (xattr -l shows no attribute on a repository file, tar adds no ._*
+#   entry), so the condition is not established outside that session. If this test fails on macOS because of
+#   ._* entries, rerun with COPYFILE_DISABLE=1. Linux (Railway) and production code are not concerned.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

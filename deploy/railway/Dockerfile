@@ -33,8 +33,10 @@ RUN apt-get update \
 COPY --from=construction /opt/cpl-produit /opt/cpl-produit
 RUN chown -R root:cpl-produit /opt/cpl-produit && chmod -R u=rwX,g=rX,o= /opt/cpl-produit
 # VIR_PROVIDER_MODE n'est pas fixé dans l'image : la production n'utilise pas le mode simulé (décision du
-# propriétaire). Variable du service, à poser explicitement (deploy/railway/variables.exemple). Absente, le
-# lanceur et VIR prennent « simulated » par défaut (scripts/lancer_montage.sh, vir.config) : ne pas l'omettre.
+# propriétaire). Variable du service, à poser à « real » (deploy/railway/variables.exemple). Le point d'entrée
+# de l'image (demarrer.sh) refuse de démarrer si elle est absente, vide ou différente de « real » (code 2,
+# garde K1). scripts/lancer_montage.sh, appelé hors de ce point d'entrée, garde son défaut « simulated » : il
+# n'est pas concerné par la garde.
 ENV PREFIX=/opt/cpl-produit \
     PATH=/opt/cpl-produit/venv/bin:/usr/local/bin:/usr/bin:/bin \
     PI_FRONTEND_DIST=/opt/cpl-produit/frontend-dist \

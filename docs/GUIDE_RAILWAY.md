@@ -191,7 +191,7 @@ Réglages du service, quelle que soit la méthode :
 | Source | image privée `cpl-produit:<commit PI>` (§3, §4) | registre privé : forfait Pro |
 | Répliques | 1 | un volume interdit les répliques ; sessions PGDR en mémoire (un seul processus PI) |
 | Volume | un seul, monté sur `/data` | un volume par service ; courte interruption au redéploiement |
-| Commande de démarrage | aucune (point d'entrée de l'image, `demarrer.sh`) | — |
+| Commande de démarrage | aucune (point d'entrée de l'image, `demarrer.sh`) | une commande de démarrage « overrides the image's `ENTRYPOINT` » (§11.8) : elle contournerait `demarrer.sh`, donc la garde K1 (§11.4) ; champ vide contrôlé à la réception (`docs/RECEPTION_RAILWAY.md` R1.3) |
 | Commande de pré-déploiement | `/opt/cpl-produit/src/pi/deploy/railway/taches.sh migrer` | conteneur séparé, **volume non monté**, réseau privé et variables disponibles ; pas de nouvel essai ; échec = déploiement arrêté ; sans délai par défaut (1 à 3600 s réglables) ; `migrer` essayé sans volume, réussi, que la commande remplace le point d'entrée ou lui soit passée en arguments (K12 : `demarrer.sh` exécute alors `taches.sh <tâche>` et refuse toute autre commande ; §11.8) ; **non vérifié sur Railway** |
 | Contrôle de santé | chemin `/health`, délai par défaut (300 s) | appelé **au déploiement seulement**, hôte `healthcheck.railway.app`, réponse 2xx attendue, sur `PORT` ; PI ne filtre pas l'hôte |
 | Politique de redémarrage | `On Failure` (défaut, 10 redémarrages) | le lanceur sort en code 1 si un service tombe, en code 0 sur SIGTERM : un arrêt demandé n'est pas relancé ; au-delà de la limite : état `Crashed` et notification |

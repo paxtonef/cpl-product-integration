@@ -51,6 +51,15 @@ Les points 4 à 7 sont les mêmes avec les deux méthodes.
    `SAUVEGARDE_EXTERNE_SCRIPT` si le stockage externe est prêt. Ne créer que les variables qui reçoivent une
    valeur. Une variable du fournisseur VIR créée vide (`VIR_*_ENABLED`, `VIR_*_TIMEOUT_MS`) empêche VIR de
    démarrer (constaté en conteneur, `docs/GUIDE_RAILWAY.md` §11.8).
+   **Contrôle avant le déploiement (avant le point 5) : aucune commande de démarrage** sur le service
+   `cpl-produit`, quelle que soit la méthode de mise en place. Fait documenté (page `/deployments/start-command`) :
+   une commande de démarrage « overrides the image's `ENTRYPOINT` ». Conséquence, établie par le dépôt : elle
+   contournerait `deploy/railway/demarrer.sh`, donc la garde K1 (refus du démarrage hors `real`,
+   `docs/GUIDE_RAILWAY.md` §11.4, points d'entrée non couverts). Au procès-verbal : le champ de la commande de
+   démarrage (« Start Command ») **vide**, constaté dans les réglages du service (intitulé et emplacement du
+   champ dans l'interface : **à vérifier sur Railway**). Champ renseigné : **ÉCHEC**, arrêt de la réception
+   avant le déploiement. R1.6 (`provider_mode` vaut `real`, premier contrôle après le déploiement) reste le
+   contrôle de dernier recours.
 4. Exposition : selon la décision du propriétaire (§12 du guide). Sans adresse publique, la réception se fait
    par `ssh` seulement (R2 à R7) ; l'étape R9 (bord HTTPS) attend l'adresse.
 5. Déploiement : commande de pré-déploiement `T migrer` (CPL `031 (head)`, `pi_auth` v4), saisie **telle
