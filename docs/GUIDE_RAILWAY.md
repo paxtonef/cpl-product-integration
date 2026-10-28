@@ -11,9 +11,11 @@ Composition VIR `a4c0172`, PGDR `c94d54f`, CPL `ced7e4b` (`deploy/COMPOSITION.en
 
 **Fournisseur VIR (décision du propriétaire) :** le premier déploiement destiné aux conducteurs n'utilise
 pas `VIR_PROVIDER_MODE=simulated` ; tant que le fournisseur réel n'est pas prêt, le déploiement public est
-bloqué. L'image ne fixe plus `VIR_PROVIDER_MODE` : variable du service, `real`, à poser explicitement
-(absente, le lanceur et VIR prennent « simulated » par défaut). Conditions de prêt :
-`docs/LIVRAISON_SYSTEME_V1.md` §5.
+bloqué. L'image ne fixe plus `VIR_PROVIDER_MODE` : variable du service, `real`, à poser explicitement.
+Depuis la décision K1 du propriétaire (2026-10-28), le point d'entrée de l'image (`demarrer.sh`) **refuse de
+démarrer** (code 2, aucun service lancé) si la variable est absente, vide ou différente de `real` (§11.4) ;
+le lanceur `scripts/lancer_montage.sh`, appelé directement, garde son défaut `simulated` pour les essais
+locaux. Conditions de prêt : `docs/LIVRAISON_SYSTEME_V1.md` §5.
 
 **Infrastructure (mise à jour du 2026-10-28, branche `railway-infra-prep-v1`) :** réglages des services,
 PostgreSQL, volume, redémarrage, sauvegardes et sécurité au §11 ; décisions et conditions ouvertes au §12 ;
@@ -48,7 +50,7 @@ installée, PGDR affiche l'écran « Notice indisponible pour ce véhicule » et
 | `scripts/lancer_montage.sh` (mode `PI_TLS_TERMINATION=proxy`) | PI en HTTP derrière le proxy TLS ; aucun en-tête transféré cru (guide de mise en ligne §6.1) |
 | `deploy/railway/preparer_contexte.sh` | contexte de construction privé : sources aux commits de `deploy/COMPOSITION.env`, roue GGM vérifiée |
 | `deploy/railway/Dockerfile` | image en deux étapes par l'installateur livré ; utilisateur `cpl-produit` (uid 10001) |
-| `deploy/railway/demarrer.sh` | point d'entrée : sous-dossiers du volume, abandon des privilèges, lanceur en processus principal ; `CPL_MAINTENANCE=1` |
+| `deploy/railway/demarrer.sh` | point d'entrée : refus du démarrage hors `VIR_PROVIDER_MODE=real` (K1), sous-dossiers du volume, abandon des privilèges, lanceur en processus principal ; `CPL_MAINTENANCE=1` ; avec des arguments, `taches.sh <tâche>` seulement (K12, §11.8) |
 | `deploy/railway/taches.sh` | migrer, contrôle, purge, nettoyage, sauvegarde, restauration ; une tâche à la fois (verrou) |
 | `deploy/railway/variables.exemple` | variables du service, sans valeur secrète |
 | `deploy/railway/verifier_service.sh` (2026-10-28) | réception du service en marche, lecture seule (`taches.sh verifier`) |
@@ -190,15 +192,15 @@ Réglages du service, quelle que soit la méthode :
 | Répliques | 1 | un volume interdit les répliques ; sessions PGDR en mémoire (un seul processus PI) |
 | Volume | un seul, monté sur `/data` | un volume par service ; courte interruption au redéploiement |
 | Commande de démarrage | aucune (point d'entrée de l'image, `demarrer.sh`) | — |
-| Commande de pré-déploiement | `/opt/cpl-produit/src/pi/deploy/railway/taches.sh migrer` | conteneur séparé, **volume non monté**, réseau privé et variables disponibles ; pas de nouvel essai ; échec = déploiement arrêté ; sans délai par défaut (1 à 3600 s réglables) ; `migrer` essayé sans volume, réussi, à condition que la commande remplace le point d'entrée (§11.8) |
+| Commande de pré-déploiement | `/opt/cpl-produit/src/pi/deploy/railway/taches.sh migrer` | conteneur séparé, **volume non monté**, réseau privé et variables disponibles ; pas de nouvel essai ; échec = déploiement arrêté ; sans délai par défaut (1 à 3600 s réglables) ; `migrer` essayé sans volume, réussi, que la commande remplace le point d'entrée ou lui soit passée en arguments (K12 : `demarrer.sh` exécute alors `taches.sh <tâche>` et refuse toute autre commande ; §11.8) ; **non vérifié sur Railway** |
 | Contrôle de santé | chemin `/health`, délai par défaut (300 s) | appelé **au déploiement seulement**, hôte `healthcheck.railway.app`, réponse 2xx attendue, sur `PORT` ; PI ne filtre pas l'hôte |
 | Politique de redémarrage | `On Failure` (défaut, 10 redémarrages) | le lanceur sort en code 1 si un service tombe, en code 0 sur SIGTERM : un arrêt demandé n'est pas relancé ; au-delà de la limite : état `Crashed` et notification |
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | 15 | délai entre SIGTERM et SIGKILL ; le défaut n'est plus indiqué dans la page relue (0 d'après la lecture du 2026-10-20) : posé explicitement |
 | Réseau public | **aucun domaine** tant que l'exposition n'est pas décidée (§12) | l'exposition se fait par « Generate Domain » ; HTTPS seul (TLS 1.2 ou plus), HTTP redirigé en 301 |
 | Proxy TCP | aucun | — |
 
-Variables : `deploy/railway/variables.exemple` (dont `VIR_PROVIDER_MODE=real`, **à poser** : absente ou
-vide, le lanceur prend `simulated` sans erreur). `PORT` : injecté par Railway ; si l'injection devait faire
+Variables : `deploy/railway/variables.exemple` (dont `VIR_PROVIDER_MODE=real`, **à poser** : absente,
+vide ou autre, le service refuse de démarrer, §11.4). `PORT` : injecté par Railway ; si l'injection devait faire
 défaut sans domaine (**à vérifier sur Railway**), le poser à la main (par exemple 8080), comme la
 documentation l'indique pour les ports cibles.
 
@@ -222,8 +224,25 @@ montage et les droits.
 
 ### 11.4 Démarrage, arrêt, reprise
 
-- Démarrage : `demarrer.sh` (root) prépare le volume, abandonne les privilèges, lance `lancer_montage.sh`
-  (processus principal) ; VIR et PGDR sur 127.0.0.1, PI sur `0.0.0.0:$PORT`.
+- Démarrage : `demarrer.sh` (root) contrôle d'abord `VIR_PROVIDER_MODE`, puis prépare le volume, abandonne
+  les privilèges, lance `lancer_montage.sh` (processus principal) ; VIR et PGDR sur 127.0.0.1, PI sur
+  `0.0.0.0:$PORT`.
+- **Garde K1** (décision du propriétaire du 2026-10-28) : avant toute autre action (aucune écriture sous
+  `/data`, aucun processus VIR, PGDR ou PI), `demarrer.sh` refuse de démarrer si `VIR_PROVIDER_MODE` est
+  absente, vide ou différente de `real` (comparaison exacte : `Real`, `reel` sont refusés). Code **2** (celui
+  des refus de configuration du lanceur), message sur la sortie d'erreur, qui ne cite que cette variable :
+  `Démarrage refusé : VIR_PROVIDER_MODE absente ; « real » exigé en production (variable du service). Aucun
+  service lancé.` (`vide`, ou la valeur reçue entre guillemets). Sous Railway, ce refus fait échouer le
+  démarrage du déploiement ; la politique `On Failure` le relance jusqu'à sa limite (état `Crashed`). La garde
+  s'applique aussi à `CPL_MAINTENANCE=1`. Aucune variable de contournement.
+- **Mode simulé, essais locaux seulement** : il exige de contourner le point d'entrée de l'image, par exemple
+  `docker run --user cpl-produit --entrypoint bash … -c 'exec bash /opt/cpl-produit/src/pi/scripts/lancer_montage.sh'`
+  (dossiers de `MONTAGE_DIR` et des médias préparés au préalable), ou le lanceur hors conteneur, comme avant.
+- **Non couverts par la garde** (lanceur appelé sans `demarrer.sh`) : l'unité `deploy/systemd/cpl-produit.service`
+  (`ExecStart=…/scripts/lancer_montage.sh`), un appel direct du lanceur, une commande de démarrage Railway
+  qui remplacerait le point d'entrée, et `create_production_app` lancé par `uvicorn` sans le lanceur (PI
+  seul). Le contrôle `taches.sh verifier` (`verifier_service.sh`) signale toujours un mode absent ou simulé.
+  Leur traitement reste à décider (§12).
 - Arrêt : SIGTERM → services arrêtés en 10 s au plus, code 0 (essais locaux du 2026-10-20 et du 2026-10-28).
 - Panne d'un service interne → lanceur en code 1 → redémarrage par la politique `On Failure`.
 - **Non couvert** : un service bloqué sans s'arrêter (aucun contrôle de santé continu chez Railway).
@@ -392,6 +411,40 @@ Options, sans choix ici (§12) :
 3. Remplacer l'`ENTRYPOINT` de l'image par une commande de démarrage du service : modification de l'image et
    des réglages.
 
+**Mécanisme K12 (exigence du propriétaire du 2026-10-28) : préparé, vérifié en conteneur local, non vérifié
+sur Railway.** Option 2 ci-dessus, restreinte : quand `demarrer.sh` reçoit des arguments, il ne démarre pas
+le montage et :
+- `taches.sh <tâche>` ou `/opt/cpl-produit/src/pi/deploy/railway/taches.sh <tâche>` (forme du §11.1) : exécute
+  `taches.sh` installé, dont le code de sortie devient celui du conteneur ; ni volume, ni `/data`, ni lanceur,
+  ni contrôle du mode (la garde K1 concerne le démarrage du service) ;
+- toute autre commande (dont `sh -c "…"`, `bash …`, un chemin relatif, une tâche seule) : **refusée**, code 2,
+  « Commande refusée par le point d'entrée », rien n'est exécuté (ni `eval`, ni interpréteur sur une chaîne
+  reçue) ;
+- sans argument : démarrage du service, inchangé, sous la garde K1.
+
+`taches.sh migrer` reste la commande de migration, inchangée ; la commande de pré-déploiement à saisir reste
+celle du §11.1, **sans** enveloppe `sh -c` (si Railway remplace le point d'entrée, une enveloppe s'exécuterait ;
+s'il la passe en arguments, elle serait refusée).
+
+Essai local du 2026-10-28, image `cpl-produit:d4a32ff-essai` (amd64 émulé), PostgreSQL 17.11 jetable, réseau
+Docker interne, **aucun volume ni dossier monté**, variables de l'exemple recevant une valeur, valeurs fictives :
+
+| Forme | Résultat (deux exécutions sur base vide) | Statut |
+|---|---|---|
+| (a) `taches.sh migrer` **à la place** du point d'entrée | code 0 ; `pi_auth schema version 4`, `031 (head)` ; 2e exécution : code 0, versions inchangées ; `docker diff` vide ; aucun « Montage prêt » | **RÉUSSI** |
+| (b) `demarrer.sh /opt/…/taches.sh migrer` (arguments du point d'entrée) | idem ; `demarrer.sh` en root un instant, puis migrations en uid 10001 | **RÉUSSI** |
+| (b) `demarrer.sh taches.sh migrer` | idem | **RÉUSSI** |
+| (c) `demarrer.sh sh -c "/opt/…/taches.sh migrer"` | code **2**, « Commande refusée par le point d'entrée » ; base non migrée ; `docker diff` vide | **RÉUSSI** (refus visible) |
+| Base injoignable, formes (a) et (b) | code **1** (`OperationalError`), pas de `031 (head)`, aucun service | **RÉUSSI** (échec propagé) |
+| Démarrage normal ensuite, avec volume, `real` | « Montage prêt … (real) » ; `taches.sh verifier` : migrations à la tête, `pi_auth` présent ; 2 BLOQUANTS attendus (conservation, sauvegarde externe) ; arrêt code 0 | **RÉUSSI**, inchangé |
+| Ce que Railway fait réellement (point d'entrée remplacé, arguments, enveloppe) | non documenté pour le pré-déploiement | **NON VÉRIFIABLE LOCALEMENT** |
+
+Établi par la documentation Railway (relue le 2026-10-28) : conteneur séparé, volumes non montés, variables du
+service disponibles, code non nul = déploiement arrêté sans nouvel essai, aucun délai par défaut (1 à 3600 s
+réglables). La page de la commande de *démarrage* indique qu'elle remplace l'`ENTRYPOINT` « in exec form ».
+**Hypothèse, non établie** : que la commande de pré-déploiement soit traitée de la même façon ; la page du
+pré-déploiement n'en dit rien. Vérification : `docs/RECEPTION_RAILWAY.md` R1.5.
+
 **Variables vides.** Créer **vides** les variables du fournisseur VIR de l'exemple (`VIR_REGCHECK_ENABLED`,
 `VIR_REGCHECK_TIMEOUT_MS`, `VIR_VINCARIO_ENABLED`, `VIR_VINCARIO_TIMEOUT_MS`) empêche VIR de démarrer :
 - VIR refuse une chaîne vide pour un booléen ou un entier ;
@@ -405,9 +458,11 @@ l'exemple (« ne renseigner que le fournisseur retenu »).
 Décisions du propriétaire nécessaires (aucune n'est prise ici) : forfait Railway et registre privé ;
 exposition pendant la réception (aucune adresse et réception par `railway ssh` seulement, ou adresse Railway
 temporaire) ; stockage externe des sauvegardes (fournisseur, chiffrement, durée distante) et activation
-éventuelle des sauvegardes natives ; durées `PI_CONSERVATION_*` ; garde contre le mode simulé (fixer `real`
-dans l'image, ou faire refuser au lanceur un mode absent en production) ; fournisseur VIR, droits d'usage et
-commit de gouvernance VIR ; domaine. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
+éventuelle des sauvegardes natives ; durées `PI_CONSERVATION_*` ; fournisseur VIR, droits d'usage et
+commit de gouvernance VIR ; domaine. Garde contre le mode simulé : **décidée** (K1, 2026-10-28 : refus du
+démarrage hors `real`), mise en œuvre dans `demarrer.sh` (§11.4) ; reste à décider le sort des points
+d'entrée qu'elle ne couvre pas (unité systemd, lanceur appelé directement, commande de démarrage Railway,
+`create_production_app` sans lanceur). Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
 
 Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
 - **Méthode de configuration** (§11.7). Conséquences factuelles :
@@ -418,10 +473,10 @@ Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
     fichier est supprimée au prochain `apply` ; registre, secrets, délai du pré-déploiement et politique de
     redémarrage restent dans l'interface tant que la référence ne les indique pas ;
   - *Config as Code* : non ouvert à un nouveau service ; il cesse d'être lu le 2026-12-01.
-- **Forme d'appel du pré-déploiement** (§11.8) : si Railway ne remplace pas le point d'entrée, `migrer` n'est
-  pas exécuté et le pré-déploiement ne se termine pas. Options : contrôle à la réception avec un délai de
-  pré-déploiement, `demarrer.sh` exécutant ses arguments, ou commande de démarrage à la place de
-  l'`ENTRYPOINT`. Valeur du délai du pré-déploiement : non fixée.
+- **Forme d'appel du pré-déploiement** (§11.8) : exigence K12 du propriétaire (2026-10-28) ; mécanisme
+  préparé (`demarrer.sh` exécute `taches.sh <tâche>` reçu en arguments et refuse toute autre commande),
+  **vérifié en conteneur local, non vérifié sur Railway** : K12 n'est pas résolu avant le contrôle R1.5 de
+  la réception. Valeur du délai du pré-déploiement : non fixée.
 
 ## Sources (documentation Railway consultée le 2026-10-20 ; relue le 2026-10-28)
 

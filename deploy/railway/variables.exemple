@@ -27,8 +27,9 @@ PGDR_IDENTITY_HANDOFF_TOKEN=
 PI_LOGIN_THROTTLE_SECRET=
 
 # Fournisseur VIR : mode réel en production (décision du propriétaire ; le mode simulé est réservé aux essais
-# isolés). À poser explicitement : absente, la variable vaut « simulated » (défaut de scripts/lancer_montage.sh
-# et de vir.config), sans erreur ni avertissement.
+# isolés). À poser explicitement : absente, vide ou autre que « real » exactement, le point d'entrée de l'image
+# (deploy/railway/demarrer.sh) refuse de démarrer, code 2, aucun service lancé (décision K1). Hors de ce point
+# d'entrée, scripts/lancer_montage.sh et vir.config gardent leur défaut « simulated ».
 VIR_PROVIDER_MODE=real
 # Le mode réel n'appelle que des fournisseurs réels, et seulement si la gouvernance de VIR (rgm.yaml du paquet
 # VIR, composition deploy/COMPOSITION.env) les autorise : à la composition actuelle (VIR a4c0172), elle n'en

@@ -7,8 +7,9 @@ ni autorisation de déployer, ni ouverture aux conducteurs, ni validation du fou
 
 Règles de la réception :
 - `VIR_PROVIDER_MODE=real`, posée explicitement dans le service. **Aucune réception en mode simulé** : le
-  lanceur prend `simulated` si la variable est absente ou vide, sans erreur (constaté le 2026-10-28) ; l'étape
-  R1 l'interdit avant toute autre étape.
+  point d'entrée de l'image refuse de démarrer si la variable est absente, vide ou différente de `real`
+  (code 2, décision K1 ; `docs/GUIDE_RAILWAY.md` §11.4) ; l'étape R1.6 contrôle en plus le mode effectif de
+  VIR avant toute autre étape.
 - Aucun appel au fournisseur VIR réel sans autorisation distincte (étape R8, facultative).
 - Comptes et données fictifs seulement (VIN `VF3XXXXXXXXXXXXXX`, plaque `ZZ-999-ZZ`) ; aucune photo réelle.
 - Aucun secret affiché, collé dans un ticket ou passé en argument de commande ; secrets saisis dans Railway
@@ -52,16 +53,29 @@ Les points 4 à 7 sont les mêmes avec les deux méthodes.
    démarrer (constaté en conteneur, `docs/GUIDE_RAILWAY.md` §11.8).
 4. Exposition : selon la décision du propriétaire (§12 du guide). Sans adresse publique, la réception se fait
    par `ssh` seulement (R2 à R7) ; l'étape R9 (bord HTTPS) attend l'adresse.
-5. Déploiement : commande de pré-déploiement `T migrer` (CPL `031 (head)`, `pi_auth` v4) ; contrôle de santé
-   `/health` au déploiement. Journal du pré-déploiement, à joindre au procès-verbal : il doit se terminer par
-   `pi_auth schema version 4` puis `031 (head)`, sans ligne « Montage prêt » ni « Avertissement : politique de
-   conservation ». Une telle ligne signifie que Railway a passé la commande en arguments du point d'entrée :
-   `migrer` n'a pas été exécuté (`docs/GUIDE_RAILWAY.md` §11.8) → **ÉCHEC, arrêt de la réception**. Délai du
-   pré-déploiement : selon la décision du propriétaire (§12 du guide) ; sans délai, un tel pré-déploiement reste
-   en cours sans fin.
+5. Déploiement : commande de pré-déploiement `T migrer` (CPL `031 (head)`, `pi_auth` v4), saisie **telle
+   quelle**, sans `sh -c` ni autre enveloppe ; contrôle de santé `/health` au déploiement. Mécanisme K12
+   (`docs/GUIDE_RAILWAY.md` §11.8) : que Railway remplace le point d'entrée ou lui passe la commande en
+   arguments, `migrer` est exécuté ; toute autre forme reçue en arguments est refusée (code 2, « Commande
+   refusée par le point d'entrée ») et le pré-déploiement échoue. **Préparé et vérifié en conteneur local,
+   non vérifié sur Railway** : ce contrôle en est la vérification. Journal du pré-déploiement, à joindre au
+   procès-verbal ; critère de réussite, **toutes** les conditions :
+   - il se termine par `pi_auth schema version 4` puis `031 (head)` ;
+   - il ne contient **aucune** ligne « Montage prêt », ni « Avertissement : politique de conservation », ni
+     « Démarrage refusé », ni « Commande refusée par le point d'entrée » ;
+   - le pré-déploiement est marqué réussi par Railway, et le déploiement se poursuit.
+   Sinon → **ÉCHEC, arrêt de la réception**. Une ligne « Montage prêt » signifierait que le point d'entrée a
+   démarré le service au lieu de `migrer` (image antérieure à K12) ; « Commande refusée » que Railway a
+   transmis la commande sous une autre forme (par exemple enveloppée dans un interpréteur) : la forme exacte
+   reçue est alors à relever au procès-verbal. Un échec de `migrer` (base injoignable, migration en échec)
+   donne un code non nul : le déploiement ne se poursuit pas (documentation Railway). Délai du
+   pré-déploiement : selon la décision du propriétaire (§12 du guide).
 6. **Contrôle du mode, premier contrôle après le déploiement :**
    `ssh curl -s http://127.0.0.1:8001/health` → `provider_mode` **`real`**. Toute autre valeur (dont
-   `simulated`) : **ÉCHEC, arrêt de la réception**, redéploiement après correction de la variable.
+   `simulated`) : **ÉCHEC, arrêt de la réception**, redéploiement après correction de la variable. Une variable
+   absente, vide ou autre que `real` doit déjà avoir empêché le démarrage (journal du déploiement :
+   « Démarrage refusé : VIR_PROVIDER_MODE … », code 2, garde K1) : un service démarré dans ce cas est un
+   **ÉCHEC** de la garde, à relever au procès-verbal.
 7. Version du serveur PostgreSQL : `ssh bash -c 'psql "${DATABASE_URL/+psycopg2/}" -Atc "show server_version"'`
    → **17.x** (client de l'image : 17). Toute autre version majeure : **ÉCHEC** (sauvegarde ou restauration
    impossible, `docs/GUIDE_RAILWAY.md` §11.2).
