@@ -22,6 +22,16 @@ et la première purge (D6). Aucun déploiement Railway, achat ou activation de f
 - nouvelle composition PI pour Railway : code de `b27701c` sur `pi-railway-proxy` (§11, `docs/GUIDE_RAILWAY.md`) ;
 - **aucun déploiement Railway exécuté**.
 
+**Mise à jour du 2026-10-28 (préparation Railway locale, branche `railway-prep-v1`)** :
+- base PI validée pour Railway : **`302c01b44a839f9482831c4885eaeb6dafee952e`** (`integration-frontend-v1-pi` :
+  frontend V1, sécurité PI, tests navigateur adaptés ; descend de `pi-railway-proxy` @ `10d4cea`, dont
+  `deploy/`, `docs/` et `scripts/` sont inchangés) ; `railway-prep-v1` y ajoute la séparation des tests de
+  l'ancien dialogue et les présentes adaptations de déploiement. VIR `a4c0172`, PGDR `c94d54f`, CPL `ced7e4b`
+  inchangés ;
+- décision du propriétaire : le premier déploiement destiné aux conducteurs **n'utilise pas**
+  `VIR_PROVIDER_MODE=simulated` ; le déploiement public est bloqué tant que le fournisseur VIR réel n'est pas
+  prêt (§5) ; `pi-railway-proxy` reste intacte.
+
 Sommaire : 1 composition · 2 preuves acquises · 3 publication · 4 installation · 5 configuration et secrets ·
 6 base neuve ou reprise · 7 conservation et amendements · 8 réception sur serveur et retour arrière ·
 9 feuille des décisions · 10 limites de vérification · 11 Railway.
@@ -30,7 +40,7 @@ Sommaire : 1 composition · 2 preuves acquises · 3 publication · 4 installatio
 
 | Dépôt | Commit installé (composition) | Clôture | Branche de livraison locale | Contient la composition |
 |---|---|---|---|---|
-| PI `cpl-product-integration` | `7620f3b31e700387760b42ebb16b2f23d1e60949` (réceptionnée) ; pour Railway : code de `b27701c51088b247496cab08961166bb8530c27f` (branche `pi-railway-proxy`, non publiée, §11) | `801f2fb0bafc19e79f193ead63e59bc2d7e89518` (`docs/CLOTURE_PI_V1.md`) et ce document | `pi-cloture-v1` | oui : `b1ad3b7` et ses ancêtres (conservation 1/3 à 3/3, 3A, 3B, parcours, provenance), puis `5f5eabf`, `7620f3b`, `801f2fb` |
+| PI `cpl-product-integration` | `7620f3b31e700387760b42ebb16b2f23d1e60949` (réceptionnée) ; pour Railway : base validée `302c01b44a839f9482831c4885eaeb6dafee952e` (branche `railway-prep-v1`, non publiée, §11 ; avant elle : code de `b27701c51088b247496cab08961166bb8530c27f`, branche `pi-railway-proxy`) | `801f2fb0bafc19e79f193ead63e59bc2d7e89518` (`docs/CLOTURE_PI_V1.md`) et ce document | `pi-cloture-v1` | oui : `b1ad3b7` et ses ancêtres (conservation 1/3 à 3/3, 3A, 3B, parcours, provenance), puis `5f5eabf`, `7620f3b`, `801f2fb` |
 | CPL `cpl` | `ced7e4b712e144f9fbff07fee17a6ae362ccc091` | amendements `docs/build/B6_AMENDMENT_REQ_B6_091_…`, `docs/build/B5_AMENDMENT_REQ_B5_116_…` | `cpl-conservation-plaque` | oui : `bc09253` (029), `253ff8f` (030), `ced7e4b` (031) |
 | PGDR `pgdr` | `c94d54fd449f9c941390bbf1bf19cb576e08780f` | même commit (`docs/CLOTURE_PGDR_V1.md`) | `v1-cloture` | oui : `757b4fb`, `55f76ae`, `c94d54f` |
 | VIR `vehicle-identity-resolver` | `a4c0172f02e5535d542ecc6f4d16e0c13f9c6b60` | `ac82781e660fb7e1259bb577c4e5557b38afe5c0` (`docs/CLOTURE_VIR_V1.md`) | `vir-v1-cloture` (`vir-v1-finalisation` s'arrête à `a4c0172`) | oui |
@@ -194,7 +204,7 @@ PI_CONSERVATION_MEDIAS_JOURS=
 PI_CONSERVATION_JOURNAUX_JOURS=
 PI_CONSERVATION_SAUVEGARDES_JOURS=
 # VIR : mode des fournisseurs
-VIR_PROVIDER_MODE=simulated     # « real » seulement après les conditions ci-dessous
+VIR_PROVIDER_MODE=real          # décision du propriétaire : jamais « simulated » en production ; à poser EXPLICITEMENT (absente : « simulated » par défaut)
 VIR_WEB_DEV_MODE=false
 ```
 
@@ -221,8 +231,12 @@ Points de configuration :
   4. RegCheck : `VIR_REGCHECK_ENABLED=true`, `VIR_REGCHECK_USERNAME` (secret), `VIR_REGCHECK_ENDPOINT`
      (HTTPS), `VIR_REGCHECK_TIMEOUT_MS` facultatif ; Vincario : `VIR_VINCARIO_ENABLED=true`,
      `VIR_VINCARIO_API_KEY` et `VIR_VINCARIO_SECRET_KEY` (secrets), `VIR_VINCARIO_TIMEOUT_MS` facultatif.
-  Tant que ces conditions ne sont pas remplies : `VIR_PROVIDER_MODE=simulated`, variables `VIR_REGCHECK_*` et
-  `VIR_VINCARIO_*` absentes ; les résultats affichés portent la marque « simulé ».
+  Décision du propriétaire (consigne de préparation Railway locale) : le premier déploiement destiné aux conducteurs n'utilise pas
+  `VIR_PROVIDER_MODE=simulated` ; le mode simulé reste réservé aux essais isolés, où les résultats portent la
+  marque « simulé ». **Tant que ces conditions ne sont pas remplies, le déploiement public est bloqué** (le
+  mode réel sans fournisseur autorisé n'identifie aucun véhicule). `VIR_PROVIDER_MODE` doit être posé
+  explicitement : absent, `scripts/lancer_montage.sh` (ligne 71) et `vir.config` prennent « simulated » sans
+  erreur (constat de la préparation locale du 2026-10-28 ; correction du code non autorisée dans cette passe).
 - **PGDR en production** : le point d'entrée de production ne sert pas l'ancien dialogue ; le frontend est
   construit sans `VITE_PI_DIALOGUE_HISTORIQUE` ; aucun faux tri ni notice fictive (seule la notice revue,
   `PGDR_V1_MANIFEST`) ; sans notice applicable, PGDR affiche l'écran fixe « Notice indisponible pour ce
@@ -364,4 +378,6 @@ réception et retour arrière). Points des constats initiaux, résolus :
 
 Restent nécessaires au déploiement : forfait Railway permettant le registre privé (Pro) et un registre privé
 compatible ; stockage externe des sauvegardes (fournisseur et script d'envoi) ; secrets générés ; adresse
-Railway puis domaine ; finition visuelle du frontend avant l'ouverture aux utilisateurs.
+Railway puis domaine ; finition visuelle du frontend avant l'ouverture aux utilisateurs ; **fournisseur VIR
+réel prêt (§5), sans lequel le déploiement public est bloqué** ; image reconstruite depuis `railway-prep-v1`
+(base validée `302c01b`), sans `VIR_PROVIDER_MODE` dans l'image (variable du service : `real`).

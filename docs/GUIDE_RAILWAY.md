@@ -4,6 +4,17 @@
 image n'a été envoyée ; aucun déploiement n'a été exécuté. Les faits Railway cités viennent de sa
 documentation officielle (sources en fin de document) ; ce qui n'y est pas garanti est signalé.
 
+**Base PI (mise à jour du 2026-10-28) :** branche `railway-prep-v1`, créée depuis la consolidation validée
+`302c01b` (`integration-frontend-v1-pi`), qui descend de `pi-railway-proxy` @ `10d4cea` sans modifier
+`deploy/`, `docs/` ni `scripts/`. `pi-railway-proxy` reste intacte (configuration Railway antérieure).
+Composition VIR `a4c0172`, PGDR `c94d54f`, CPL `ced7e4b` (`deploy/COMPOSITION.env`).
+
+**Fournisseur VIR (décision du propriétaire) :** le premier déploiement destiné aux conducteurs n'utilise
+pas `VIR_PROVIDER_MODE=simulated` ; tant que le fournisseur réel n'est pas prêt, le déploiement public est
+bloqué. L'image ne fixe plus `VIR_PROVIDER_MODE` : variable du service, `real`, à poser explicitement
+(absente, le lanceur et VIR prennent « simulated » par défaut). Conditions de prêt :
+`docs/LIVRAISON_SYSTEME_V1.md` §5.
+
 ## 1. Architecture
 
 | Élément | Railway | Contenu |
@@ -117,7 +128,8 @@ qu'une origine).
 
 Checklist de `docs/LIVRAISON_SYSTEME_V1.md` §8, avec : `COMPOSITION.installee` dans l'image
 (`railway ssh -- cat /opt/cpl-produit/COMPOSITION.installee`) ; HTTPS de Railway ; aucun port interne
-exposé ; deux comptes isolés ; identification VIR (simulée tant que les fournisseurs ne sont pas autorisés) ;
+exposé ; deux comptes isolés ; `/health` de VIR en mode `real` ; identification VIR par le fournisseur
+réel retenu (aucune réception publique en mode simulé : décision du propriétaire) ;
 PGDR sans notice ; redémarrage ; journaux ; sauvegarde externe et restauration sur une cible isolée.
 Retour arrière : redéployer l'image précédente ; si le schéma diffère ou si une descente est refusée
 (030 après expurgation, 031 après suppression), restaurer la sauvegarde prise avant la migration ; aucune

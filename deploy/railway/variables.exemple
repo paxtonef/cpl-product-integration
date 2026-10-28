@@ -6,7 +6,8 @@
 #   PI_TLS_TERMINATION=proxy  PI_PUBLIC_HOST=0.0.0.0  PI_FRONTEND_DIST  PREFIX
 #   CPL_DONNEES=/data  MONTAGE_DIR=/data/montage  VIR_DATABASE_PATH=/data/vir/vir.db
 #   PI05_MEDIA_STORAGE_DIR=/data/medias  SAUVEGARDES_DIR=/data/sauvegardes
-#   VIR_PROVIDER_MODE=simulated  VIR_RETENTION_DAYS=30 (approuvé le 2026-10-20)
+#   VIR_RETENTION_DAYS=30 (30 jours après création de la résolution, approuvés le 2026-10-20 :
+#   docs/LIVRAISON_SYSTEME_V1.md, « Décisions du propriétaire du 2026-10-20 »)
 # PORT : injecté par Railway.
 
 # Base PostgreSQL du projet, par le réseau privé, composée des variables de référence Railway avec le pilote
@@ -20,6 +21,33 @@ VIR_SERVICE_TOKEN=
 VIR_DATA_ENCRYPTION_KEY=
 PGDR_IDENTITY_HANDOFF_TOKEN=
 PI_LOGIN_THROTTLE_SECRET=
+
+# Fournisseur VIR : mode réel en production (décision du propriétaire ; le mode simulé est réservé aux essais
+# isolés). À poser explicitement : absente, la variable vaut « simulated » (défaut de scripts/lancer_montage.sh
+# et de vir.config), sans erreur ni avertissement.
+VIR_PROVIDER_MODE=real
+# Le mode réel n'appelle que des fournisseurs réels, et seulement si la gouvernance de VIR (rgm.yaml du paquet
+# VIR, composition deploy/COMPOSITION.env) les autorise : à la composition actuelle (VIR a4c0172), elle n'en
+# autorise aucun ; aucun fournisseur n'est consulté et chaque identification reste non résolue (UNRESOLVED,
+# constaté localement le 2026-10-28). Fournisseur à retenir, droits d'usage et commit VIR de
+# gouvernance : non acquis (docs/LIVRAISON_SYSTEME_V1.md §5). Noms seulement ; ne renseigner que le
+# fournisseur retenu, une fois ces conditions remplies.
+# RegCheck (immatriculation française)
+VIR_REGCHECK_ENABLED=
+# secret (identifiant d'API)
+VIR_REGCHECK_USERNAME=
+# adresse HTTPS du service
+VIR_REGCHECK_ENDPOINT=
+# facultatif (défaut : VIR_PROVIDER_TIMEOUT_MS)
+VIR_REGCHECK_TIMEOUT_MS=
+# Vincario (VIN)
+VIR_VINCARIO_ENABLED=
+# secrets
+VIR_VINCARIO_API_KEY=
+VIR_VINCARIO_SECRET_KEY=
+# facultatif (défaut : VIR_PROVIDER_TIMEOUT_MS)
+VIR_VINCARIO_TIMEOUT_MS=
+
 # Conservation PI : NON décidées (purge refusée tant qu'elles sont vides ; aucune valeur « illimitee » supposée)
 PI_CONSERVATION_IDENTIFIANTS_JOURS=
 PI_CONSERVATION_DOSSIERS_JOURS=
@@ -33,5 +61,5 @@ RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15
 # Notice revue (hors image, sur le volume) : absente tant qu'aucune notice n'est installée
 # PGDR_V1_MANIFEST=/data/notice/manifest.yaml
 # Interdits en production : PGDR_V1_TRI, PGDR_V1_ESSAI_TRI, PGDR_V1_DEV_TRIAL, PI_DIALOGUE_HISTORIQUE,
-# PI_TLS_CERT, PI_TLS_KEY, PI_TRUSTED_PROXIES, PI_COOKIE_SECURE=0, VIR_REGCHECK_*, VIR_VINCARIO_*
+# PI_TLS_CERT, PI_TLS_KEY, PI_TRUSTED_PROXIES, PI_COOKIE_SECURE=0, VIR_PROVIDER_MODE=simulated
 # Maintenance (restauration) : CPL_MAINTENANCE=1, le temps de l'opération seulement

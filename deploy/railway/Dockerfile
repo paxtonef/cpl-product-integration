@@ -32,6 +32,9 @@ RUN apt-get update \
  && useradd --system --uid 10001 --gid 10001 --home-dir /data --no-create-home --shell /usr/sbin/nologin cpl-produit
 COPY --from=construction /opt/cpl-produit /opt/cpl-produit
 RUN chown -R root:cpl-produit /opt/cpl-produit && chmod -R u=rwX,g=rX,o= /opt/cpl-produit
+# VIR_PROVIDER_MODE n'est pas fixé dans l'image : la production n'utilise pas le mode simulé (décision du
+# propriétaire). Variable du service, à poser explicitement (deploy/railway/variables.exemple). Absente, le
+# lanceur et VIR prennent « simulated » par défaut (scripts/lancer_montage.sh, vir.config) : ne pas l'omettre.
 ENV PREFIX=/opt/cpl-produit \
     PATH=/opt/cpl-produit/venv/bin:/usr/local/bin:/usr/bin:/bin \
     PI_FRONTEND_DIST=/opt/cpl-produit/frontend-dist \
@@ -42,7 +45,6 @@ ENV PREFIX=/opt/cpl-produit \
     VIR_DATABASE_PATH=/data/vir/vir.db \
     PI05_MEDIA_STORAGE_DIR=/data/medias \
     SAUVEGARDES_DIR=/data/sauvegardes \
-    VIR_PROVIDER_MODE=simulated \
     VIR_RETENTION_DAYS=30
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/opt/cpl-produit/src/pi/deploy/railway/demarrer.sh"]
