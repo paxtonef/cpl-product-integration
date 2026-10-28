@@ -15,6 +15,11 @@ bloqué. L'image ne fixe plus `VIR_PROVIDER_MODE` : variable du service, `real`,
 (absente, le lanceur et VIR prennent « simulated » par défaut). Conditions de prêt :
 `docs/LIVRAISON_SYSTEME_V1.md` §5.
 
+**Infrastructure (mise à jour du 2026-10-28, branche `railway-infra-prep-v1`) :** réglages des services,
+PostgreSQL, volume, redémarrage, sauvegardes et sécurité au §11 ; décisions et conditions ouvertes au §12 ;
+vérifications en lecture seule `taches.sh verifier` et `verifier-sauvegarde` ; procédure de réception
+technique, exécutable seulement sur autorisation distincte : `docs/RECEPTION_RAILWAY.md`.
+
 ## 1. Architecture
 
 | Élément | Railway | Contenu |
@@ -46,6 +51,8 @@ installée, PGDR affiche l'écran « Notice indisponible pour ce véhicule » et
 | `deploy/railway/demarrer.sh` | point d'entrée : sous-dossiers du volume, abandon des privilèges, lanceur en processus principal ; `CPL_MAINTENANCE=1` |
 | `deploy/railway/taches.sh` | migrer, contrôle, purge, nettoyage, sauvegarde, restauration ; une tâche à la fois (verrou) |
 | `deploy/railway/variables.exemple` | variables du service, sans valeur secrète |
+| `deploy/railway/verifier_service.sh` (2026-10-28) | réception du service en marche, lecture seule (`taches.sh verifier`) |
+| `deploy/verifier_sauvegarde.sh` (2026-10-28) | intégrité d'une sauvegarde, lecture seule, sans clé (`taches.sh verifier-sauvegarde`) ; appelé par `taches.sh sauvegarde` avant tout transfert externe |
 
 ## 3. Construction locale avec GGM privé
 
@@ -106,9 +113,11 @@ Toutes dans le service applicatif (le volume n'est attaché qu'à lui ; un servi
 le verrait pas), par `railway ssh -- /opt/cpl-produit/src/pi/deploy/railway/taches.sh <tâche>`, une à la
 fois (verrou `/data/verrous/taches.lock`). Aucune tâche réelle n'est créée ni planifiée ici.
 
-- `sauvegarde` : `deploy/sauvegarder.sh` dans `/data/sauvegardes`, puis transfert par
-  `SAUVEGARDE_EXTERNE_SCRIPT` (exécutable de l'exploitant, reçoit le dossier ; à écrire pour le stockage
-  externe choisi). Sans lui : code 3 — **la copie sur le volume n'est pas une sauvegarde externe.**
+- `sauvegarde` : `deploy/sauvegarder.sh` dans `/data/sauvegardes`, contrôle d'intégrité
+  (`deploy/verifier_sauvegarde.sh` ; défaut : code 1, rien n'est transféré), puis transfert par
+  `SAUVEGARDE_EXTERNE_SCRIPT` (interface au §11.5 ; à écrire pour le stockage externe choisi). Sans lui :
+  code 3 — **la copie sur le volume n'est pas une sauvegarde externe.**
+- `verifier-sauvegarde` (`SOURCE=<dossier>`) : intégrité d'une sauvegarde, lecture seule, sans clé.
 - `purge [--executer]`, `nettoyage [--executer]` : simulation par défaut ; exécution refusée sans politique
   explicite (durées PI non décidées ; aucune remplacée par `illimitee`). VIR purge à 30 jours (approuvé).
 - `restaurer` : redéployer avec `CPL_MAINTENANCE=1` (montage arrêté), copier la sauvegarde sur le volume
@@ -126,7 +135,8 @@ qu'une origine).
 
 ## 9. Réception après déploiement, retour arrière
 
-Checklist de `docs/LIVRAISON_SYSTEME_V1.md` §8, avec : `COMPOSITION.installee` dans l'image
+Procédure détaillée (2026-10-28) : `docs/RECEPTION_RAILWAY.md` — elle remplace, pour Railway, la mention
+« VIR en mode simulé » de la checklist générale. Checklist de `docs/LIVRAISON_SYSTEME_V1.md` §8, avec : `COMPOSITION.installee` dans l'image
 (`railway ssh -- cat /opt/cpl-produit/COMPOSITION.installee`) ; HTTPS de Railway ; aucun port interne
 exposé ; deux comptes isolés ; `/health` de VIR en mode `real` ; identification VIR par le fournisseur
 réel retenu (aucune réception publique en mode simulé : décision du propriétaire) ;
@@ -162,7 +172,117 @@ sans tâche dédiée (`b27701c`). Configuration documentée : `DATABASE_URL` en 
 Non vérifié : exécution sur Railway (plateforme, bord HTTPS réel, volume, registre, `railway ssh`) ; amd64
 natif (émulé ici) ; notice revue réelle ; fournisseurs VIR réels (non autorisés).
 
-## Sources (documentation Railway consultée le 2026-10-20)
+## 11. Infrastructure préparée (2026-10-28)
+
+Faits Railway relus le 2026-10-28 dans sa documentation officielle (sources en fin de document). Ce qui n'y
+est pas écrit est marqué **à vérifier sur Railway** ; rien n'a été créé ni essayé chez Railway.
+
+### 11.1 Réglages du service applicatif `cpl-produit`
+
+La configuration par fichier (`railway.json` / `railway.toml`) est **déclarée obsolète** par Railway (services
+existants jusqu'au 2026-12-01) ; aucun fichier de ce type n'est ajouté. Les réglages se font dans le service :
+
+| Réglage | Valeur préparée | Fondement |
+|---|---|---|
+| Source | image privée `cpl-produit:<commit PI>` (§3, §4) | registre privé : forfait Pro |
+| Répliques | 1 | un volume interdit les répliques ; sessions PGDR en mémoire (un seul processus PI) |
+| Volume | un seul, monté sur `/data` | un volume par service ; courte interruption au redéploiement |
+| Commande de démarrage | aucune (point d'entrée de l'image, `demarrer.sh`) | — |
+| Commande de pré-déploiement | `/opt/cpl-produit/src/pi/deploy/railway/taches.sh migrer` | conteneur séparé, **volume non monté**, réseau privé et variables disponibles ; pas de nouvel essai ; échec = déploiement arrêté ; sans délai par défaut (1 à 3600 s réglables) |
+| Contrôle de santé | chemin `/health`, délai par défaut (300 s) | appelé **au déploiement seulement**, hôte `healthcheck.railway.app`, réponse 2xx attendue, sur `PORT` ; PI ne filtre pas l'hôte |
+| Politique de redémarrage | `On Failure` (défaut, 10 redémarrages) | le lanceur sort en code 1 si un service tombe, en code 0 sur SIGTERM : un arrêt demandé n'est pas relancé ; au-delà de la limite : état `Crashed` et notification |
+| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | 15 | délai entre SIGTERM et SIGKILL ; le défaut n'est plus indiqué dans la page relue (0 d'après la lecture du 2026-10-20) : posé explicitement |
+| Réseau public | **aucun domaine** tant que l'exposition n'est pas décidée (§12) | l'exposition se fait par « Generate Domain » ; HTTPS seul (TLS 1.2 ou plus), HTTP redirigé en 301 |
+| Proxy TCP | aucun | — |
+
+Variables : `deploy/railway/variables.exemple` (dont `VIR_PROVIDER_MODE=real`, **à poser** : absente ou
+vide, le lanceur prend `simulated` sans erreur). `PORT` : injecté par Railway ; si l'injection devait faire
+défaut sans domaine (**à vérifier sur Railway**), le poser à la main (par exemple 8080), comme la
+documentation l'indique pour les ports cibles.
+
+### 11.2 PostgreSQL
+
+| Point | Préparé | Fondement / à vérifier |
+|---|---|---|
+| Service | gabarit PostgreSQL de Railway, **non modifié** (image, commande, variables) | modifié, il n'est plus maintenu par Railway |
+| Exposition | **privée** : ne pas ajouter « Public Access » | les bases sont privées par défaut ; « Public Access » crée un proxy TCP et `DATABASE_PUBLIC_URL` |
+| Liaison | `DATABASE_URL=postgresql+psycopg2://${{Postgres.PGUSER}}:…@${{Postgres.PGHOST}}:…` | variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` du service ; trafic du réseau privé chiffré (WireGuard), un réseau isolé par environnement ; `verifier_service.sh` signale un hôte hors de `*.railway.internal` |
+| Adresses | IPv4 et IPv6 pour les environnements créés après le 2025-10-16 ; IPv6 seul pour les plus anciens | psycopg2 résout les deux ; **à vérifier sur Railway** |
+| Version du serveur | non indiquée par la documentation | **à vérifier sur Railway, condition de la sauvegarde** : l'image porte `pg_dump`/`pg_restore` **17** (17.11, Debian trixie). `pg_dump` refuse un serveur de version majeure supérieure ; et une archive de `pg_dump` 17 **ne se restaure pas** sur un serveur 16 (`SET transaction_timeout` refusé, constaté en conteneur le 2026-10-28 ; restauration annulée en bloc, verrou conservé). Serveur attendu : **PostgreSQL 17**, pour la production comme pour la cible de restauration ; sinon, client de l'image à aligner (décision) |
+| Persistance | volume propre au service PostgreSQL (gabarit) | sauvegardes : §11.5 |
+
+### 11.3 Volume `/data`
+
+Sous-dossiers créés par `demarrer.sh` (0700, `cpl-produit`) : `vir/`, `medias/`, `montage/`, `sauvegardes/`,
+`verrous/`. Taille : 0,5 Go (Free, Trial), 5 Go (Hobby), 50 Go (Pro). Racine détenue par root (constat du
+2026-10-20) : traitée par `demarrer.sh`, sans `RAILWAY_RUN_UID`. `verifier_service.sh` contrôle le point de
+montage et les droits.
+
+### 11.4 Démarrage, arrêt, reprise
+
+- Démarrage : `demarrer.sh` (root) prépare le volume, abandonne les privilèges, lance `lancer_montage.sh`
+  (processus principal) ; VIR et PGDR sur 127.0.0.1, PI sur `0.0.0.0:$PORT`.
+- Arrêt : SIGTERM → services arrêtés en 10 s au plus, code 0 (essais locaux du 2026-10-20 et du 2026-10-28).
+- Panne d'un service interne → lanceur en code 1 → redémarrage par la politique `On Failure`.
+- **Non couvert** : un service bloqué sans s'arrêter (aucun contrôle de santé continu chez Railway).
+- Restauration : `CPL_MAINTENANCE=1`, puis §7 ; verrou `RESTAURATION_A_PURGER`.
+
+### 11.5 Sauvegardes externes : interface
+
+Le dispositif local est complet et essayé (sauvegarde, contrôle d'intégrité, restauration sur cible isolée,
+vérification du résultat ; tests `test_conservation_sauvegardes`, `test_conservation_integration`,
+`test_railway_infra`). **Le transfert externe n'existe pas** : aucun fournisseur n'est choisi.
+
+`SAUVEGARDE_EXTERNE_SCRIPT` (variable du service, chemin d'un exécutable lisible par `cpl-produit`) :
+- appelé par `taches.sh sauvegarde`, sous `cpl-produit`, sous le verrou des tâches, **après** un contrôle
+  d'intégrité réussi, avec un seul argument : le dossier `/data/sauvegardes/pi-sauvegarde-<horodatage>`
+  (fichiers en lecture seule : `MANIFESTE`, `SHA256SUMS`, `postgresql.dump`, `vir.db`, `medias.tar`,
+  `COMPOSITION.installee`) ;
+- doit copier le dossier entier, sans le modifier, hors de Railway, et ne sortir en code 0 qu'après avoir
+  vérifié la copie distante (taille et empreintes de `SHA256SUMS`) ; tout autre code = échec de la tâche ;
+- ne doit afficher aucun secret ; ses identifiants d'accès au stockage sont des variables scellées du service,
+  aux noms fixés par le fournisseur choisi (aucun nom n'est supposé ici) ;
+- chiffrement : `vir.db` reste chiffrée par VIR (sans la clé, qui n'est jamais copiée) ; `postgresql.dump` et
+  `medias.tar` **ne sont pas chiffrés** par la sauvegarde : le chiffrement au repos du stockage externe, ou
+  un chiffrement par le script, est une exigence du choix du fournisseur ;
+- conservation distante : `PI_CONSERVATION_SAUVEGARDES_JOURS` ne s'applique qu'aux copies du volume ; la
+  durée distante relève du stockage externe (décision du propriétaire).
+
+Restent à réaliser : choix du stockage, script d'envoi, procédure de rapatriement (copie du dossier vers le
+volume d'une cible, puis `taches.sh verifier-sauvegarde`), planification (aucune tâche planifiée ne voit le
+volume : déclenchement par `railway ssh`, manuel ou depuis un poste de l'exploitant).
+
+Sauvegardes natives de Railway (volumes) : quotidienne (gardée 6 jours), hebdomadaire (27 jours), mensuelle
+(89 jours) ; restauration **dans le même projet et le même environnement** seulement ; **l'effacement d'un
+volume supprime ses sauvegardes**. Elles peuvent compléter le dispositif, **pas** tenir lieu de sauvegarde
+externe.
+
+### 11.6 HTTPS et sécurité
+
+| Point | État |
+|---|---|
+| Terminaison TLS | par Railway (HTTPS seul, TLS 1.2 ou plus, HTTP redirigé en 301) ; PI en HTTP derrière (`PI_TLS_TERMINATION=proxy`) ; `PI_TLS_CERT`, `PI_TLS_KEY`, `PI_TRUSTED_PROXIES` refusés au lancement |
+| En-têtes transférés | Railway documente `X-Forwarded-Proto` (toujours `https`), `X-Real-IP`, `X-Forwarded-Host`, sans garantie d'assainissement publiée : aucun n'est cru (`--no-proxy-headers`) ; limitation des connexions par identifiant seulement |
+| Cookie de session | `Secure`, `HttpOnly`, `SameSite=Strict` ; `PI_COOKIE_SECURE=0` refusé |
+| Origine | `PI_PUBLIC_ORIGIN` exacte, en https, seule acceptée pour les écritures, plus le jeton CSRF |
+| En-têtes de sécurité | CSP, HSTS (`max-age=31536000`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, COOP, `Permissions-Policy` |
+| Services internes | VIR, PGDR sur 127.0.0.1 du conteneur ; PostgreSQL privé ; aucun port exposé hors de `PORT` |
+| Santé publique | `/health` ne dit que `ok` ou `unavailable` ; le mode de VIR n'y figure pas (contrôle par `railway ssh`, `docs/RECEPTION_RAILWAY.md` R1.6) |
+| Secrets | variables scellées ; `verifier_service.sh` n'en affiche jamais la valeur |
+| Domaine | aucun acheté ni configuré ; raccordement : CNAME et TXT fournis par Railway, certificat automatique (§8) |
+
+Les essais locaux (HTTP derrière un proxy fictif) **ne valident pas** la terminaison TLS de Railway.
+
+## 12. Décisions et conditions ouvertes (2026-10-28)
+
+Décisions du propriétaire nécessaires (aucune n'est prise ici) : forfait Railway et registre privé ;
+exposition pendant la réception (aucune adresse et réception par `railway ssh` seulement, ou adresse Railway
+temporaire) ; stockage externe des sauvegardes (fournisseur, chiffrement, durée distante) et activation
+éventuelle des sauvegardes natives ; durées `PI_CONSERVATION_*` ; garde contre le mode simulé (fixer `real`
+dans l'image, ou faire refuser au lanceur un mode absent en production) ; fournisseur VIR, droits d'usage et
+commit de gouvernance VIR ; domaine. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
+
+## Sources (documentation Railway consultée le 2026-10-20 ; relue le 2026-10-28)
 
 - https://docs.railway.com/networking/public-networking/specs-and-limits
 - https://docs.railway.com/networking/troubleshooting/application-failed-to-respond
@@ -173,3 +293,7 @@ natif (émulé ici) ; notice revue réelle ; fournisseurs VIR réels (non autori
 - https://docs.railway.com/builds/private-registries
 - https://docs.railway.com/cron-jobs
 - https://docs.railway.com/cli/ssh
+- relues ou ajoutées le 2026-10-28 : https://docs.railway.com/reference/config-as-code ,
+  https://docs.railway.com/deployments/restart-policy , https://docs.railway.com/deployments/pre-deploy-command ,
+  https://docs.railway.com/guides/postgresql , https://docs.railway.com/reference/backups ,
+  https://docs.railway.com/networking/private-networking/how-it-works , https://docs.railway.com/networking/public-networking

@@ -153,7 +153,8 @@ construction du frontend ne le relie que si `VITE_PI_DIALOGUE_HISTORIQUE=1` (ess
 `PI_DIALOGUE_HISTORIQUE=1` côté API de développement). Ne pas les définir en production.
 
 Facultatifs : `PI_SESSION_IDLE_MINUTES` (30), `PI_SESSION_MAX_HOURS` (12),
-`VIR_PROVIDER_MODE` (`simulated` ; seul mode démontré). `PI_COOKIE_SECURE=0` est refusé en
+`VIR_PROVIDER_MODE` (absente : `simulated`, seul mode démontré ; en production : `real`, à poser
+explicitement — décision du propriétaire, consigne de préparation Railway locale du 2026-10-28). `PI_COOKIE_SECURE=0` est refusé en
 production. En développement derrière Vite (`changeOrigin`), `PI_PUBLIC_ORIGIN=http://127.0.0.1:5173`
 est nécessaire à toute écriture.
 
@@ -547,7 +548,8 @@ physique, et ce guide n'en annonce aucun :
 - PGDR : sessions de diagnostic et parcours des voyants en mémoire, un seul processus, perdus
   au redémarrage ; le résultat d'un parcours confirmé est conservé dans CPL.
 - VIR : mode `simulated` seul démontré ; vrais adaptateurs RegCheck et Vincario vérifiés sur
-  faux transports seulement ; aucun fournisseur réel consulté.
+  faux transports seulement ; aucun fournisseur réel consulté. Production : mode `real` exigé
+  (décision du propriétaire) ; déploiement public bloqué tant que le fournisseur réel n'est pas prêt.
 - Textes nouveaux du produit (« Résultat enregistré… », « Résultat non enregistré… »,
   « Réessayer l'enregistrement », message « no longer kept ») : rédigés pour ce bloc, non
   validés par le propriétaire.
@@ -564,14 +566,15 @@ physique, et ce guide n'en annonce aucun :
 1. Serveur et système d'exploitation, nom de domaine, certificat TLS du domaine, port public.
 2. Instance PostgreSQL de production (accès local seulement) et emplacement des sauvegardes.
 3. Gestionnaire de secrets (ou fichier protégé) pour les valeurs du §4.
-4. Décisions du propriétaire sur la conservation (§9) : durée VIR (`VIR_RETENTION_DAYS`, les
-   30 jours par défaut **ne sont pas une durée approuvée**), plaque et VIN (et point de départ),
+4. Décisions du propriétaire sur la conservation (§9) : durée VIR (`VIR_RETENTION_DAYS` : 30 jours
+   approuvés le 2026-10-20, `docs/LIVRAISON_SYSTEME_V1.md`), plaque et VIN (et point de départ),
    dossiers (durée et date de la première suppression réelle, §9.4), médias, journaux, sauvegardes ; la
    première exécution réelle de la purge (expurgation des artefacts échus et suppression des dossiers
    échus comprises) est une étape de déploiement distincte, précédée d'une sauvegarde ; effacement
    physique éventuel (WAL, `VACUUM`, sauvegardes de l'hébergeur, §9.6).
 5. Droits d'usage et contrats des fournisseurs VIR (RegCheck, Vincario) : **non acquis** ;
-   tant qu'ils ne le sont pas, VIR reste en mode simulé ; aucune activation réelle autorisée.
+   tant qu'ils ne le sont pas, aucune activation réelle n'est autorisée et le déploiement public
+   est bloqué (décision du propriétaire : pas de mode simulé en production).
 6. Décision de fusion des branches PI (`pi-3b-reception-livraison`), PGDR (`v1-3b-reception`)
    et CPL (`cpl-conservation-plaque`) ; migration réelle de la base jusqu'à 031.
 7. Analyse photo : nouveau mandat, qualification et autorisation distinctes (§10) ; de même

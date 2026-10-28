@@ -327,6 +327,9 @@ jamais présenté comme réel aux utilisateurs) :
       sessions révoquées, données lisibles ; la production n'est pas touchée.
 - [ ] Politique de conservation configurée (après D3), simulations relues, commandes planifiées.
 
+Sur Railway : procédure `docs/RECEPTION_RAILWAY.md` (2026-10-28), qui remplace la mention du mode simulé
+ci-dessus : VIR en mode `real` contrôlé avant toute autre étape, aucune réception en mode simulé.
+
 **Retour arrière**
 
 - Version applicative précédente : arrêter, réinstaller la composition précédente dans un PREFIX neuf
@@ -381,3 +384,6 @@ compatible ; stockage externe des sauvegardes (fournisseur et script d'envoi) ; 
 Railway puis domaine ; finition visuelle du frontend avant l'ouverture aux utilisateurs ; **fournisseur VIR
 réel prêt (§5), sans lequel le déploiement public est bloqué** ; image reconstruite depuis `railway-prep-v1`
 (base validée `302c01b`), sans `VIR_PROVIDER_MODE` dans l'image (variable du service : `real`).
+Infrastructure préparée le 2026-10-28 (`railway-infra-prep-v1`) : `docs/GUIDE_RAILWAY.md` §11 et §12,
+vérifications en lecture seule (`taches.sh verifier`, `verifier-sauvegarde`), réception
+`docs/RECEPTION_RAILWAY.md` ; transfert externe des sauvegardes : interface définie, non réalisé.

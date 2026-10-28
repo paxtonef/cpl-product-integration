@@ -10,6 +10,10 @@
 #   docs/LIVRAISON_SYSTEME_V1.md, « Décisions du propriétaire du 2026-10-20 »)
 # PORT : injecté par Railway.
 
+# Contrôle de ces variables sur le service en marche (lecture seule, aucune valeur secrète affichée) :
+#   railway ssh -- /opt/cpl-produit/src/pi/deploy/railway/taches.sh verifier   (docs/RECEPTION_RAILWAY.md)
+
+# Service PostgreSQL : gabarit Railway non modifié, privé (ne pas lui ajouter « Public Access »).
 # Base PostgreSQL du projet, par le réseau privé, composée des variables de référence Railway avec le pilote
 # installé (psycopg2) : SQLAlchemy 2.1 choisirait psycopg (non installé) pour une URL « postgresql:// » nue
 DATABASE_URL=postgresql+psycopg2://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
