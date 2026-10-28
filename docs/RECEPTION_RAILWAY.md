@@ -25,10 +25,10 @@ enregistrée chez Railway est requise) ; `T` = `/opt/cpl-produit/src/pi/deploy/r
 | # | Contrôle | Attendu |
 |---|---|---|
 | R0.1 | Décisions du propriétaire de `docs/GUIDE_RAILWAY.md` §12 nécessaires à la réception prises (forfait, registre, exposition, stockage externe) | écrites, datées |
-| R0.2 | Image reconstruite depuis le commit PI retenu (`deploy/railway/preparer_contexte.sh`, `docker build --platform linux/amd64`) | `COMPOSITION.installee` = commits de `deploy/COMPOSITION.env` et commit PI retenu |
+| R0.2 | Image reconstruite depuis le commit PI retenu (`deploy/railway/preparer_contexte.sh`, `docker build --platform linux/amd64`) | `COMPOSITION.installee` = commits de `deploy/COMPOSITION.env` et commit PI retenu ; `pg_dump --version` et `pg_restore --version` de l'image : version majeure **17** (client épinglé, paquet `postgresql-client-17`, `docs/GUIDE_RAILWAY.md` §11.2.1) |
 | R0.3 | Image transférée dans un registre **privé** | paquet privé, jamais public (GGM) |
 | R0.4 | Secrets générés sur un poste de confiance : `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` (32 caractères au moins) | jamais écrits dans Git ni un journal |
-| R0.5 | Décisions ouvertes de K11 (`docs/GUIDE_RAILWAY.md` §12) : PostgreSQL déclaré ou non (sous K8, une déclaration par le SDK conduirait à un STOP de R1.7 si l'indice PostgreSQL 18 se confirme, §11.2.1), ordre de création, SDK ajouté au dépôt, environnement visé. K8 (version PostgreSQL) : décidée le 2026-10-28 ; version du gabarit relevée en R1.7 | écrites, datées |
+| R0.5 | Décisions de K11 et de la suite de K8 (`docs/GUIDE_RAILWAY.md` §11.2.1, §12) : PostgreSQL déclaré (B, décidé le 2026-10-28 à 21:52 ; mise en œuvre suspendue, version 17 non exprimable, §11.9.5 ; une déclaration en 18 conduirait à un STOP de R1.7) ; ordre de création décidé (préparation locale → validation → environnement Railway de test, aucune production) ; SDK au dépôt reporté au premier `plan` ; environnement visé : ouvert. K8 : décidée le 2026-10-28 ; 17 valeur de référence, client épinglé, contrôle automatique (R1.7) ; version du gabarit relevée en R1.7 | écrites, datées |
 
 ## R1. Mise en place et mode du fournisseur (avant toute autre étape)
 
@@ -114,19 +114,28 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
    **ÉCHEC** de la garde, à relever au procès-verbal.
 7. **Versions PostgreSQL, règle K8** (décision du propriétaire du 2026-10-28, `docs/GUIDE_RAILWAY.md`
    §11.2.1), avant toute mise en service :
-   - version du serveur PostgreSQL **sur Railway** :
-     `ssh bash -c 'psql "${DATABASE_URL/+psycopg2/}" -Atc "show server_version"'` (relevé existant) ;
-     version majeure = premier nombre ;
-   - version de `pg_dump` et de `pg_restore` **de l'image déployée** : `ssh pg_dump --version` et
-     `ssh pg_restore --version` (relevé manuel ; aucun script ne le fait) ; version majeure = premier nombre.
+   - **relevé automatique, contrôle de référence** (suite de K8, `docs/GUIDE_RAILWAY.md` §11.2.1) :
+     `ssh bash /opt/cpl-produit/src/pi/deploy/railway/versions_postgresql.sh` → code 0 et la ligne
+     `Versions majeures PostgreSQL égales (serveur N, pg_dump N, pg_restore N) : règle K8 … satisfaite.` ; le même
+     contrôle est la ligne `Versions majeures PostgreSQL …` de `ssh T verifier` (R2, OK ou BLOQUANT) et précède
+     toute sauvegarde et toute restauration (`T sauvegarde`, `T restaurer` : code 5, rien n'est fait, si les
+     versions diffèrent ou ne sont pas relevées). Il interroge le serveur réellement connecté (`show
+     server_version`) et les binaires `pg_dump` et `pg_restore` réellement exécutés ; le script n'est lisible
+     que par root et le groupe `cpl-produit` (utilisateur de la session `railway ssh` non documenté, R2) : à
+     défaut, `ssh T verifier` ; **NON EXÉCUTÉ sur Railway** (essayé en conteneur local) ;
+   - **relevé manuel, recours** (si le script ne peut être lancé, ou pour confirmer) : version du serveur
+     **sur Railway** : `ssh bash -c 'psql "${DATABASE_URL/+psycopg2/}" -Atc "show server_version"'` ; version
+     de `pg_dump` et de `pg_restore` **de l'image déployée** : `ssh pg_dump --version` et
+     `ssh pg_restore --version` ; version majeure = premier nombre.
 
-   Les trois versions majeures sont égales → **RÉUSSI**. Toute différence → **ÉCHEC avec STOP** : aucune mise
-   en service, aucune validation de R6, de R7 ni des sauvegardes ; aucun alignement automatique ni changement
-   de version sans validation du propriétaire. Valeur constatée aujourd'hui dans les images construites, **pas
-   une exigence** : client 17 (17.11). Faits antérieurs : `pg_dump` refuse un serveur de version majeure
-   supérieure ; une archive de `pg_dump` 17 ne se restaure pas sur un serveur 16 (§11.2). Contrôle à rejouer
-   après chaque reconstruction de l'image et à chaque réception, y compris sur la cible de R7. Sorties des
-   trois relevés jointes au procès-verbal.
+   Les trois versions majeures sont égales → **RÉUSSI**. Toute différence, ou un relevé impossible (code 5 du
+   relevé automatique) → **ÉCHEC avec STOP**, quel que soit le relevé qui la constate : aucune mise en service,
+   aucune validation de R6, de R7 ni des sauvegardes ; aucun alignement automatique ni changement de version
+   sans validation du propriétaire. Valeur de référence retenue (décision du 2026-10-28, 21:52) : **17** ; la
+   règle reste l'égalité (K8) ; si Railway ne fournit que 18 : STOP et passe distincte (point 4 de K8). Faits
+   antérieurs : `pg_dump` refuse un serveur de version majeure supérieure ; une archive de `pg_dump` 17 ne se
+   restaure pas sur un serveur 16 (§11.2). Contrôle à rejouer après chaque reconstruction de l'image et à
+   chaque réception, y compris sur la cible de R7. Sorties jointes au procès-verbal.
 
 ## R2. Vérification du service en marche
 
@@ -139,6 +148,7 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
 | `DATABASE_URL : … hôte du réseau privé (*.railway.internal)` | OK (sinon : base hors du réseau privé, à expliquer) |
 | `/data est un point de montage`, sous-dossiers 0700 du service | OK |
 | `COMPOSITION.installee`, migrations CPL à la tête, schéma `pi_auth` | OK |
+| `Versions majeures PostgreSQL égales (serveur 17, pg_dump 17, pg_restore 17)` (K8, R1.7 automatique) | OK ; BLOQUANT (différentes ou non relevées) : STOP de R1.7 |
 | PI, VIR, PGDR `/health` sur la boucle locale | OK |
 | politique de conservation | **BLOQUANT tant que les durées `PI_CONSERVATION_*` ne sont pas décidées** |
 | `SAUVEGARDE_EXTERNE_SCRIPT` | **BLOQUANT tant que le stockage externe n'est pas choisi et raccordé** |
@@ -183,8 +193,9 @@ documenté par Railway ; `taches.sh` abandonne les privilèges dans tous les cas
 Seulement si un stockage externe a été choisi et raccordé (`SAUVEGARDE_EXTERNE_SCRIPT`), avec les données
 fictives de R4.
 
-1. `ssh T sauvegarde` → copie sur le volume, `Sauvegarde vérifiée` (contrôle d'intégrité avant envoi), puis
-   `Transfert externe terminé`, code 0. Sans script : code 3 (**pas** une sauvegarde externe).
+1. `ssh T sauvegarde` → ligne `Versions majeures PostgreSQL égales` (contrôle K8, avant toute écriture ;
+   sinon code 5, rien n'est fait), copie sur le volume, `Sauvegarde vérifiée` (contrôle d'intégrité avant
+   envoi), puis `Transfert externe terminé`, code 0. Sans script : code 3 (**pas** une sauvegarde externe).
 2. Sur un poste de confiance : rapatrier la copie depuis le stockage externe, puis
    `SOURCE=<copie> deploy/verifier_sauvegarde.sh` → `Sauvegarde vérifiée` (même dossier, mêmes empreintes).
 3. Les sauvegardes natives des volumes Railway, si elles sont activées, **ne remplacent pas** cette étape :
@@ -195,8 +206,11 @@ fictives de R4.
 
 Jamais sur la production. Cible : **un autre environnement Railway** (ou un autre projet), avec son propre
 PostgreSQL et son propre volume, la même image, `CPL_MAINTENANCE=1`. **Préalable : R1.7 sur la cible**
-(version majeure de son serveur PostgreSQL égale à celle de `pg_dump`/`pg_restore` de l'image, règle K8) ;
-différence : **STOP**, aucune restauration ni validation.
+(version majeure de son serveur PostgreSQL égale à celle de `pg_dump`/`pg_restore` de l'image, règle K8 ;
+relevé automatique : `ssh bash /opt/cpl-produit/src/pi/deploy/railway/versions_postgresql.sh`) ; différence :
+**STOP**, aucune restauration ni validation. `T restaurer` refuse d'ailleurs lui-même, avant toute écriture
+(code 5 : ni verrou des tâches, ni `RESTAURATION_A_PURGER`, base et volume de la cible inchangés, constaté en
+conteneur local) ; l'écart n'est pas résolu par hypothèse (`docs/GUIDE_RAILWAY.md` §11.2.1).
 
 1. Copier la sauvegarde rapatriée sur le volume de la cible (lisible par `cpl-produit`) ; `ssh T
    verifier-sauvegarde` avec `SOURCE=<dossier>` → vérifiée.

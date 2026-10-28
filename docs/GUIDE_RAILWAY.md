@@ -29,7 +29,10 @@ distincte du propriétaire ; aucun `apply` automatique.**
 
 **Version PostgreSQL (décision K8 du propriétaire, 2026-10-28) :** la version majeure du serveur PostgreSQL est
 égale à celle de `pg_dump` et `pg_restore` de l'image CPL ; contrôle R1.7 de `docs/RECEPTION_RAILWAY.md` avant
-toute mise en service ; toute différence : **STOP** (§11.2.1).
+toute mise en service ; toute différence : **STOP** (§11.2.1). Suite de K8 (décisions du propriétaire du
+2026-10-28, 21:52 ; §11.2.1) : 17 est la valeur de référence retenue ; le client est **épinglé** en 17 dans
+l'image (`postgresql-client-17`) ; un contrôle **automatique et bloquant** (`deploy/railway/versions_postgresql.sh`)
+précède toute sauvegarde et toute restauration (`taches.sh`, code 5) et fait partie de `taches.sh verifier`.
 
 ## 1. Architecture
 
@@ -222,7 +225,7 @@ documentation l'indique pour les ports cibles.
 | Exposition | **privée** : ne pas ajouter « Public Access » | les bases sont privées par défaut ; « Public Access » crée un proxy TCP et `DATABASE_PUBLIC_URL` |
 | Liaison | `DATABASE_URL=postgresql+psycopg2://${{Postgres.PGUSER}}:…@${{Postgres.PGHOST}}:…` | variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` du service ; trafic du réseau privé chiffré (WireGuard), un réseau isolé par environnement ; `verifier_service.sh` signale un hôte hors de `*.railway.internal` |
 | Adresses | IPv4 et IPv6 pour les environnements créés après le 2025-10-16 ; IPv6 seul pour les plus anciens | psycopg2 résout les deux ; **à vérifier sur Railway** |
-| Version du serveur | non indiquée par la documentation | **règle K8 (décision du propriétaire du 2026-10-28, §11.2.1)** : version majeure du serveur **égale** à celle de `pg_dump` et `pg_restore` de l'image CPL, pour la production comme pour la cible de restauration ; contrôlée par R1.7 avant toute mise en service, **à vérifier sur Railway** ; toute différence : **STOP**. Valeur constatée aujourd'hui, **pas une exigence** : l'image porte `pg_dump`/`pg_restore` **17** (17.11, Debian trixie ; le Dockerfile installe `postgresql-client` sans numéro de version, la version est celle de la distribution à la construction). Faits antérieurs : `pg_dump` refuse un serveur de version majeure supérieure ; et une archive de `pg_dump` 17 **ne se restaure pas** sur un serveur 16 (`SET transaction_timeout` refusé, constaté en conteneur le 2026-10-28 ; restauration annulée en bloc, 0 donnée écrite, verrou conservé) |
+| Version du serveur | non indiquée par la documentation | **règle K8 (décision du propriétaire du 2026-10-28, §11.2.1)** : version majeure du serveur **égale** à celle de `pg_dump` et `pg_restore` de l'image CPL, pour la production comme pour la cible de restauration ; contrôlée par R1.7 avant toute mise en service, **à vérifier sur Railway** ; toute différence : **STOP**. Valeur de référence retenue (suite de K8, décision du 2026-10-28, 21:52) : **17** ; l'image porte `pg_dump`/`pg_restore` 17 (17.11, Debian trixie), client **épinglé** par le paquet `postgresql-client-17` du Dockerfile (§11.2.1) ; contrôle automatique et bloquant avant toute sauvegarde et toute restauration (`deploy/railway/versions_postgresql.sh`). Faits antérieurs : `pg_dump` refuse un serveur de version majeure supérieure ; et une archive de `pg_dump` 17 **ne se restaure pas** sur un serveur 16 (`SET transaction_timeout` refusé, constaté en conteneur le 2026-10-28 ; restauration annulée en bloc, 0 donnée écrite, verrou conservé) |
 | Persistance | volume propre au service PostgreSQL (gabarit) | sauvegardes : §11.5 |
 
 #### 11.2.1 Décision K8 : égalité des versions majeures PostgreSQL
@@ -250,19 +253,106 @@ Application :
   **non préparée**, à ouvrir sur autorisation du propriétaire.
 - **Aucun alignement automatique** : ni le client de l'image ni le serveur ne sont changés pour s'aligner l'un
   sur l'autre sans validation du propriétaire.
-- **Rejeu de R1.7** à chaque reconstruction de l'image (le Dockerfile installe `postgresql-client` sans numéro
-  de version : la version de `pg_dump` peut changer) et à chaque réception, y compris celle d'une cible de
-  restauration.
-- Valeurs : client de l'image **17** (17.11), constaté sur les images construites, **valeur constatée
-  aujourd'hui, pas une exigence** ; serveur Railway **inconnu** (non documenté, relevé en R1.7).
+- **Rejeu de R1.7** à chaque reconstruction de l'image et à chaque réception, y compris celle d'une cible de
+  restauration. Depuis la suite de K8, la version majeure du client ne dépend plus d'un paquet non versionné
+  (paquet `postgresql-client-17`) ; la version mineure suit la distribution à la construction.
+- Valeurs : client de l'image **17** (17.11), valeur de référence retenue (suite de K8, ci-dessous) et
+  garantie par l'épinglage ; serveur Railway **inconnu** (non documenté, relevé en R1.7).
 - **Indice du SDK** `railway` 3.16.0 (§11.9.5) : le helper `postgres()` est compilé avec l'image
   `ghcr.io/railwayapp-templates/postgres-ssl:18`. Toujours **indice, non établi**. Conséquence sous K8 :
   déclarer PostgreSQL par le SDK (option B) conduirait, si l'indice se confirme, à un **STOP** de R1.7 (serveur
   18, client 17). La version du gabarit de l'interface (option A) n'est pas établie non plus.
-- **Contrôle dans les scripts : aucun.** `deploy/railway/verifier_service.sh` (`taches.sh verifier`),
-  `deploy/railway/taches.sh` et `deploy/finir_restauration.sh` ne relèvent ni ne comparent la version du
-  serveur ni celle du client ; R1.7 est un relevé manuel. L'ajout d'un contrôle automatique reste une décision
-  ouverte (§12).
+- **Contrôle dans les scripts** : automatique et bloquant depuis la suite de K8 (ci-dessous).
+
+##### K8 (suite) : décisions du propriétaire du 2026-10-28 (21:52)
+
+Tableau d'origine du propriétaire, repris tel quel :
+
+| Point | Décision proposée | Motif |
+|---|---|---|
+| 1. PostgreSQL | A — Déclarer dans le dépôt | Configuration reproductible et versionnable, plutôt que dépendante d'une intervention dans l'interface |
+| 2. postgresql-client | Épingler la version majeure 17 | Éviter un passage implicite à PostgreSQL 18 ; la version 17.11 constatée n'est pas une garantie |
+| 3. Contrôle de version | Automatique et bloquant | Vérifier la compatibilité avant toute sauvegarde ou restauration ; aucun changement de données en cas d'incompatibilité |
+| 4. SDK Railway | Ajouter uniquement si son usage est nécessaire et identifié | Éviter une dépendance sans fonction établie |
+| 4. Ordre de création | Préparation locale → validation → environnement Railway de test | Aucun déploiement en production à ce stade |
+
+Texte du propriétaire : « Pour PostgreSQL, 17 comme version majeure de référence, puisque le client 17 est déjà
+présent et que le refus d'une restauration sur PostgreSQL 16 a été constaté. Le contrôle automatique doit porter
+sur les versions réellement exécutées, pas uniquement sur les déclarations de configuration. »
+
+Paramètres qui restent ouverts (liste du propriétaire, inchangée) : les cinq durées `PI_CONSERVATION_*` ;
+l'identité et la disponibilité du fournisseur VIR réel ; le forfait Railway, son plafond de coût et le registre
+associé ; le stockage externe des données persistantes et des sauvegardes ; le traitement et le signalement de
+l'incident Docker.
+
+Corrections de cohérence (C1 à C5), apportées par l'assistant **sur délégation du propriétaire** (21:54 : « tu
+peux corriger les incohérences et les contradictions ») ; ce sont des corrections de forme et de portée, pas de
+nouvelles décisions ; en cas de conflit, le tableau d'origine prime :
+
+| N° | Incohérence | Correction |
+|---|---|---|
+| C1 | Point 1 étiqueté « A — Déclarer » ; au §11.9.5, A = laissé à l'interface, B = déclaré | décision de fond conservée (déclarer dans le dépôt), étiquetée **B** |
+| C2 | Point 1 (déclarer) et référence 17 : le SDK `railway` 3.16.0 compile `postgres()` avec une image PostgreSQL 18 (indice) ; la référence n'offre que la région | « déclarer » maintenu ; **mise en œuvre conditionnelle** : seulement si la version 17 est exprimable et visible dans le graphe évalué localement ; sinon `.railway/railway.ts` inchangé, et consigné ; K8 s'applique dans tous les cas |
+| C3 | Deux points numérotés « 4 » | 4 = SDK Railway, 5 = ordre de création |
+| C4 | « 17 version de référence » pourrait se lire comme remplaçant K8 | K8 (égalité des versions majeures) reste la **règle** ; 17 est la **valeur de référence retenue** ; si Railway ne fournit que 18 : STOP et passe 18 (point 4 de K8) |
+| C5 | Portée de l'automatisme non précisée | versions **réellement exécutées** (serveur interrogé, binaires `pg_dump` et `pg_restore` interrogés), avant toute écriture |
+
+Décisions inchangées : K1, K8, K11, K12 ; `.railway/railway.ts` reste en place ; TypeScript 5.9.3 ratifié.
+
+Mise en œuvre (préparation locale, commit `dea255e` pour l'image, le contrôle et les tests) :
+
+| Point | État | Statut |
+|---|---|---|
+| 1. PostgreSQL déclaré (B, C1/C2) | version 17 **non exprimable** par le moyen documenté (§11.9.5) : `.railway/railway.ts` inchangé | **DÉCLARATION NON RÉALISÉE** |
+| 2. Client épinglé en 17 | `deploy/railway/Dockerfile` installe `postgresql-client-17` (dépôts Debian trixie déjà configurés de l'image ; aucun dépôt ajouté, distribution de base inchangée) au lieu de `postgresql-client` ; image reconstruite : `pg_dump`/`pg_restore` 17.11 (essais ci-dessous) | CONFIRMÉ localement |
+| 3. Contrôle automatique et bloquant | `deploy/railway/versions_postgresql.sh` (ci-dessous) | CONFIRMÉ localement ; NON EXÉCUTÉ sur Railway |
+| 4. SDK Railway au dépôt | usage **identifié**, **nécessaire** seulement au premier `plan`, non autorisé : ajout reporté (§11.9.6) | reporté |
+| 5. Ordre de création | préparation locale → validation → environnement Railway **de test** ; aucune production (§11.9.6) | consigné |
+
+**Contrôle automatique (`deploy/railway/versions_postgresql.sh`)**, écrit une seule fois, appelé par :
+- `taches.sh sauvegarde` et `taches.sh restaurer`, **avant** le verrou des tâches et toute écriture (aucun
+  fichier de sauvegarde, aucun verrou, aucun drapeau, aucune commande qui modifie la base) ;
+- `taches.sh verifier` (`deploy/railway/verifier_service.sh`), comme ligne **BLOQUANT** de la réception
+  (R1.7 automatique) ; les autres contrôles sont inchangés.
+
+Il relève les versions **réellement exécutées** : majeure du serveur connecté par `DATABASE_URL`
+(`psql … -Atc "show server_version"`, commande de R1.7 reprise telle quelle), de `pg_dump --version` et de
+`pg_restore --version` (binaires du PATH, ceux qu'appellent `deploy/sauvegarder.sh` et `deploy/restaurer.sh`).
+Il exige l'**égalité** des trois majeures ; aucune valeur n'y est codée (17 est garanti par l'épinglage).
+Inégalité ou relevé impossible (commande absente, échec, réponse inattendue) : **échec**, code 5, message en
+français avec les versions relevées, mention de K8 et de R1.7, sans donnée ni secret ; rien n'est écrit.
+Un relevé impossible n'est jamais un succès. Lecture seule : une seule requête au serveur.
+
+Non couverts (voulu, consigné) : `deploy/sauvegarder.sh` et `deploy/restaurer.sh` appelés directement, hors de
+`taches.sh` (installation systemd hors Railway, client de la distribution de l'hôte : K8 est une règle
+Railway) ; `taches.sh finir-restauration` (n'appelle ni `pg_dump` ni `pg_restore`, et n'est accepté qu'après
+`restaurer`) ; `taches.sh verifier-sauvegarde` (lecture seule, `pg_restore --list`, sans serveur).
+
+**Écart entre le client de l'image et le serveur de la cible de restauration (R7)** : `taches.sh restaurer`
+sur la cible refuse avant toute écriture (code 5) : ni verrou des tâches, ni `RESTAURATION_A_PURGER`, base
+et volume de la cible inchangés ; la production n'est pas touchée. L'écart n'est pas résolu par hypothèse :
+STOP (K8) ; si la cible ne peut fournir que 18, passe distincte (point 4 de K8). Avant la suite de K8, le même
+cas (archive 17, serveur 16) posait le verrou puis échouait dans `pg_restore` (`SET transaction_timeout`).
+
+**Essais de la suite de K8 (2026-10-28)**, image `cpl-produit:dea255e-k8b` reconstruite par la méthode de R0.2
+(`linux/amd64` émulé), PostgreSQL jetables sur un réseau Docker interne, sans port publié, données et secrets
+fictifs. **CONFIRMÉ** = constaté localement dans cette passe ; **NON EXÉCUTÉ** = exige Railway.
+
+| Essai | Résultat | Statut |
+|---|---|---|
+| Paquet versionné dans les dépôts de l'image (essai de construction) | `postgresql-client-17` 17.11-0+deb13u1 (trixie, trixie-security) ; `postgresql-client` = paquet de dépendance vers `postgresql-client-17` ; aucun `postgresql-client-16` ni `-18` | CONFIRMÉ |
+| Client de l'image reconstruite | `pg_dump`, `pg_restore`, `psql` : 17.11 ; installés : `postgresql-client-17`, `postgresql-client-common`, `libpq5` ; `postgresql-client` non installé ; `COMPOSITION.installee` au commit `dea255e` | CONFIRMÉ |
+| Service source (PostgreSQL 17.11), mode `real` | « Montage prêt (real) » ; `taches.sh verifier` : `OK Versions majeures PostgreSQL égales (serveur 17, pg_dump 17, pg_restore 17)`, 2 BLOQUANTS attendus (conservation, sauvegarde externe) | CONFIRMÉ |
+| `taches.sh sauvegarde` sans script externe | contrôle K8 OK, `Sauvegarde vérifiée`, code 3 | CONFIRMÉ |
+| `verifier-sauvegarde` d'une copie altérée (`vir.db`) | `vir.db altéré`, code 1 | CONFIRMÉ |
+| Transfert vers un stockage externe **fictif** | copie vérifiée, code 0 (pas un transfert externe réel) | CONFIRMÉ |
+| Deux tâches en même temps | contrôle K8 OK, puis « Une autre tâche est en cours », code 4 | CONFIRMÉ |
+| Restauration sur cible isolée (PostgreSQL 17, autre volume, maintenance, même clé VIR) | contrôle K8 OK ; sans politique : code 1, verrou conservé ; durées d'essai (non approuvées) : code 0, verrou levé ; 2 cas, 1 compte, 0 session ; VIR « Ready to start: yes » ; cible rouverte : `real`, migrations à la tête, nouveau parcours 201 ; source inchangée | CONFIRMÉ |
+| Restauration avec une autre clé VIR | contrôle K8 OK ; refus explicite, code 1, verrou conservé ; fin de restauration refusée (code 1) | CONFIRMÉ |
+| K1 : mode absent, vide, `simulated`, `reel` | code 2, « Démarrage refusé », `docker diff` vide, aucun « Montage prêt » | CONFIRMÉ |
+| K12 : formes a, b (chemin installé, nom nu), deux fois chacune ; forme c ; base injoignable | a, b : code 0, `031 (head)`, idempotent, aucun montage ; c : code 2, base non migrée ; injoignable : code 1 | CONFIRMÉ |
+| **Refus, serveur PostgreSQL 16.13** : `taches.sh sauvegarde`, puis `taches.sh restaurer` (maintenance) | code 5, `Versions majeures PostgreSQL différentes (serveur 16, pg_dump 17, pg_restore 17)` ; aucune sauvegarde, ni verrou des tâches, ni `RESTAURATION_A_PURGER` ; volume (état et empreintes) et base (empreinte du vidage) inchangés ; `taches.sh verifier` : BLOQUANT | CONFIRMÉ |
+| Mêmes contrôles sur Railway (serveur du gabarit, image déployée, cible R7) | exigent Railway (R1.7, R6, R7) | NON EXÉCUTÉ |
 
 ### 11.3 Volume `/data`
 
@@ -554,7 +644,7 @@ Page `/infrastructure-as-code`, « Multi-repo projects » et « Ownership rules 
 |---|---|---|
 | `service.cpl-produit` : une réplique, volume sur `/data`, pré-déploiement, `/health`, 8 variables (2 littérales, 6 `preserve()`) | **possédé** dès le premier `apply` | PRÉPARÉ ; NON VÉRIFIÉ sur Railway |
 | `volume.cpl-produit-data`, monté sur `/data` | **possédé** dès le premier `apply` | PRÉPARÉ ; NON VÉRIFIÉ sur Railway |
-| Service PostgreSQL | **non possédé** : non déclaré, laissé tel quel (option A du §11.9.5, décision ouverte) | CONFIRMÉ (sémantique) ; NON VÉRIFIÉ sur Railway |
+| Service PostgreSQL | **non possédé** : non déclaré, laissé tel quel ; décision du propriétaire « déclarer » (B, suite de K8), mise en œuvre suspendue faute de moyen établi d'exprimer 17 (§11.9.5) | CONFIRMÉ (sémantique) ; NON VÉRIFIÉ sur Railway |
 | Toute autre ressource de l'environnement (cible de restauration, futur stockage, autres services) | non possédée tant qu'elle n'est pas déclarée | CONFIRMÉ (sémantique) |
 | Adresse générée, domaine, proxy TCP | rien de déclaré (« Generated Railway service domains are not included ») | CONFIRMÉ |
 
@@ -627,7 +717,7 @@ never sealed, into `.railway/railway.ts` ») ; tout identifiant de registre dans
 | Source (image privée) et identifiants du registre | **source omise** : « Omit `source` when `.railway/railway.ts` should manage service settings but not declare a GitHub repository or Docker image ». Le SDK compile alors un service `empty`. À la création d'un service qui n'existe pas encore : service sans source attendu, non documenté. Image et identifiants (forfait Pro) saisis dans l'interface ; registre non décidé | PRÉPARÉ ; NON VÉRIFIÉ |
 | Politique de redémarrage | interface (défaut `On Failure`, 10) | interface |
 | Délai d'arrêt | variable littérale (§11.9.4) | PRÉPARÉ |
-| PostgreSQL privé | **non déclaré** (option A ci-dessous) ; « Public Access » interdit, contrôlé en R3.2 | décision ouverte |
+| PostgreSQL privé | **non déclaré** (décision B, mise en œuvre suspendue ci-dessous) ; « Public Access » interdit, contrôlé en R3.2 | DÉCLARATION NON RÉALISÉE |
 | Version PostgreSQL | règle K8 (§11.2.1) : version majeure du serveur égale à celle de `pg_dump`/`pg_restore` de l'image ; contrôle de réception R1.7 obligatoire ; différence = STOP | décidée ; NON VÉRIFIÉ sur Railway |
 | Domaine public | aucun | — |
 
@@ -635,7 +725,8 @@ Champs présents dans les types du SDK 3.16.0 mais **absents de la documentation
 `deploy.restartPolicyType`, `restartPolicyMaxRetries`, `drainingSeconds`, `overlapSeconds`,
 `preDeployTimeoutSeconds`, `registryCredentials`, `sleepApplication` ; `backupSchedules` des montages.
 
-**PostgreSQL, deux options (aucune choisie par le propriétaire) :**
+**PostgreSQL, deux options (décision du propriétaire du 2026-10-28, 21:52 : B, déclarer ; mise en œuvre
+suspendue, voir après) :**
 - **A — laissé à l'interface (forme du fichier préparé).** Non possédé : aucun `apply` de ce partial ne peut le
   supprimer. Gabarit Railway créé à la main ; `DATABASE_URL` en `preserve()`. Le fichier ne décrit pas la
   base : sa reproduction sur un autre environnement (R7) reste manuelle.
@@ -648,15 +739,42 @@ Champs présents dans les types du SDK 3.16.0 mais **absents de la documentation
   pas documenté.
 
 Dans les deux cas, la version du gabarit n'est pas documentée ; l'image du SDK laisse penser que le gabarit
-actuel est en version 18 (**indice, non établi**). R1.7 est donc décisif. K8 est décidée (§11.2.1) ; le
-choix entre A et B reste **ouvert** ; la version du gabarit Railway reste **à constater** (R1.7).
+actuel est en version 18 (**indice, non établi**). R1.7 est donc décisif. K8 est décidée (§11.2.1) ; la
+version du gabarit Railway reste **à constater** (R1.7).
+
+**Examen de la déclaration en 17 (suite de K8, correction C2) : DÉCLARATION NON RÉALISÉE.** Constats
+(paquet `railway` 3.16.0 et TypeScript 5.9.3 installés hors dépôt ; référence relue le 2026-10-28, identique à
+celle de K11) :
+- référence officielle (`/infrastructure-as-code/reference`, « Databases ») : seul `postgres("postgres")` est
+  documenté, sans option de version, d'image ni de tag ; **CONFIRMÉ** ;
+- types du SDK : `postgres(name, config?: DatabaseConfig)`, `DatabaseConfig = { region?: string }` ; en mode
+  strict, `postgres("postgres", { image: … })` est refusé (`TS2353`) ; **CONFIRMÉ** ;
+- graphe compilé localement (hors CLI) de `postgres("postgres")` : `database.postgres`, image
+  `ghcr.io/railwayapp-templates/postgres-ssl:18`, donc PostgreSQL **18**, pas 17 ; **CONFIRMÉ** (SDK) ;
+- le SDK exporte aussi `database(name, engine, { image })`, qui accepterait une image quelconque : **absent de la
+  référence**, et aucun tag 17 de l'image Railway n'est documenté ; non utilisé (ni image arbitraire, ni tag
+  non documenté, ni saisie dans l'interface).
+
+Conséquence : la décision du propriétaire est « déclarer » ; sa mise en œuvre est **suspendue** faute de moyen
+établi d'exprimer 17 ; `.railway/railway.ts` est **inchangé** (même empreinte qu'en K11). Une déclaration qui
+produirait une autre version majeure que celle de l'image conduirait à un STOP de R1.7 (K8). Le service
+PostgreSQL reste créé dans l'interface (gabarit), non possédé par le partial ; §11.9.1 à §11.9.4, R1.0.3 et
+R1.0.5 sont donc inchangés.
 
 #### 11.9.6 `plan` et `apply` futurs (NON EXÉCUTÉS)
 
 Préalables : autorisation distincte du propriétaire ; projet et environnement existants ; CLI Railway 5.42.1
 au moins (minimum exigé par le SDK 3.16.0) et `railway login`, `railway link`, sur le poste de l'exploitant ;
-SDK `railway` installé à la racine du dépôt, ce que la CLI exige (« Install the SDK from the repository root ») :
-ajout d'un `package.json` et d'un verrou, **non fait ici** (décision ouverte).
+SDK `railway` installé à la racine du dépôt, ce que la CLI exige (« Install the SDK from the repository root »,
+documentation relue en K11) : ajout d'un `package.json` et d'un verrou, **non fait ici**. Suite de K8, point 4
+(« ajouter uniquement si son usage est nécessaire et identifié ») : l'usage est **identifié** (évaluation du
+fichier par la CLI) ; il devient **nécessaire** seulement au premier `plan`, qui n'est pas autorisé ; l'ajout est
+**reporté** à cette autorisation.
+
+Ordre de création (suite de K8, point 5, décision du propriétaire) : préparation locale → validation →
+environnement Railway **de test** ; **aucun déploiement en production à ce stade**. L'environnement de test
+dépend de décisions encore ouvertes (forfait et plafond de coût, registre privé) ; tout `apply`, y compris
+dans l'environnement de test, reste soumis à R1.0 et à l'autorisation écrite distincte du propriétaire.
 
 1. `railway config partials list` : propriété actuelle de l'environnement.
 2. `railway config plan`, valeurs masquées ; sortie jointe au procès-verbal ; puis contrôle R1.0 de
@@ -695,9 +813,12 @@ d'entrée qu'elle ne couvre pas (unité systemd, lanceur appelé directement, co
 Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
 - **Méthode de configuration (K11)** : décision de travail du propriétaire du 2026-10-28, Infrastructure as
   Code en TypeScript, périmètre limité ; préparée localement (§11.9), **application Railway non autorisée**.
-  Restent ouverts : PostgreSQL déclaré ou laissé à l'interface (§11.9.5) ; ordre de création (interface puis
-  premier `apply`, ou `apply` d'abord) au vu des deux points non établis du §11.9.4 ; ajout du SDK au dépôt
-  (`package.json`, verrou) ; nom de l'environnement visé. Décisions du propriétaire du 2026-10-28 (21:29) :
+  Décisions du propriétaire du 2026-10-28 (21:52, suite de K8, §11.2.1) : PostgreSQL **déclaré** (B), mise en
+  œuvre suspendue (version 17 non exprimable, §11.9.5) ; ordre de création : préparation locale → validation →
+  environnement Railway de test, aucune production (§11.9.6) ; SDK au dépôt : seulement si nécessaire, reporté
+  au premier `plan` (§11.9.6). Restent ouverts : ordre de création dans l'environnement de test (interface puis
+  premier `apply`, ou `apply` d'abord) au vu des deux points non établis du §11.9.4 ; nom de l'environnement
+  visé. Décisions du propriétaire du 2026-10-28 (21:29) :
   `.railway/railway.ts` reste en place, sans changement ; TypeScript 5.9.3 (vérification des types, hors dépôt)
   ratifié (§11.9). Comparaison antérieure à la décision (§11.7) :
   - *interface* : aucun fichier ni outil supplémentaire ; réglages saisis à la main et relevés au
@@ -713,10 +834,13 @@ Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
   la réception. Valeur du délai du pré-déploiement : non fixée.
 - **Version PostgreSQL (K8)** : **décidée** par le propriétaire le 2026-10-28 (§11.2.1) : version majeure du
   serveur égale à celle de `pg_dump`/`pg_restore` de l'image, contrôle R1.7 avant toute mise en service, STOP
-  en cas de différence, aucun alignement automatique. Restent : version du gabarit Railway **à constater**
-  (R1.7) ; PostgreSQL déclaré (option B) ou laissé à l'interface (option A), **ouvert** (§11.9.5) ; passe
-  distincte d'adaptation à PostgreSQL 18 (point 4), non préparée, sur autorisation ; contrôle automatique de
-  version dans les scripts (aucun aujourd'hui).
+  en cas de différence, aucun alignement automatique. Suite (21:52) : 17 valeur de référence retenue, client
+  épinglé en 17, contrôle automatique et bloquant en place (§11.2.1). Restent : version du gabarit Railway **à
+  constater** (R1.7) ; déclaration de PostgreSQL en 17, suspendue (§11.9.5) ; passe distincte d'adaptation à
+  PostgreSQL 18 (point 4), non préparée, sur autorisation. Paramètres ouverts listés par le propriétaire
+  (inchangés) : durées `PI_CONSERVATION_*` ; fournisseur VIR réel ; forfait Railway, plafond de coût et
+  registre ; stockage externe des données persistantes et des sauvegardes ; traitement et signalement de
+  l'incident Docker.
 
 ## Sources (documentation Railway consultée le 2026-10-20 ; relue le 2026-10-28)
 
