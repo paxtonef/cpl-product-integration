@@ -27,8 +27,8 @@ enregistrée chez Railway est requise) ; `T` = `/opt/cpl-produit/src/pi/deploy/r
 | R0.1 | Décisions du propriétaire de `docs/GUIDE_RAILWAY.md` §12 nécessaires à la réception prises (forfait, registre, exposition, stockage externe) | écrites, datées |
 | R0.2 | Image reconstruite depuis le commit PI retenu (`deploy/railway/preparer_contexte.sh`, `docker build --platform linux/amd64`) | `COMPOSITION.installee` = commits de `deploy/COMPOSITION.env` et commit PI retenu ; `pg_dump --version` et `pg_restore --version` de l'image : version majeure **17** (client épinglé, paquet `postgresql-client-17`, `docs/GUIDE_RAILWAY.md` §11.2.1) |
 | R0.3 | Image transférée dans un registre **privé** | paquet privé, jamais public (GGM) |
-| R0.4 | Secrets générés sur un poste de confiance : `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` (32 caractères au moins) | jamais écrits dans Git ni un journal |
-| R0.5 | Décisions de K11 et de la suite de K8 (`docs/GUIDE_RAILWAY.md` §11.2.1, §12) : PostgreSQL déclaré (B, décidé le 2026-10-28 à 21:52 ; mise en œuvre suspendue, version 17 non exprimable, §11.9.5 ; une déclaration en 18 conduirait à un STOP de R1.7) ; ordre de création décidé (préparation locale → validation → environnement Railway de test, aucune production) ; SDK au dépôt reporté au premier `plan` ; environnement visé : ouvert. K8 : décidée le 2026-10-28 ; 17 valeur de référence, client épinglé, contrôle automatique (R1.7) ; version du gabarit relevée en R1.7 | écrites, datées |
+| R0.4 | Secrets générés sur le poste du propriétaire, au moment de la préparation de production (D12 : secrets de production différés ; aucun généré à ce jour) : `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` (32 caractères au moins) ; saisis dans Railway seulement au moment nécessaire, avant un `apply` qui les exige (D7) | jamais écrits dans Git ni un journal ; `VIR_DATA_ENCRYPTION_KEY` conservée dans un coffre indépendant de Railway, avec une procédure de récupération **vérifiée** (D12) |
+| R0.5 | Décisions de K11 et de la suite de K8 (`docs/GUIDE_RAILWAY.md` §11.2.1, §12) : PostgreSQL déclaré (B, décidé le 2026-10-28 à 21:52 ; mise en œuvre suspendue, version 17 non exprimable, §11.9.5 ; une déclaration en 18 conduirait à un STOP de R1.7) ; ordre de création décidé (préparation locale → validation → environnement Railway de test, aucune production) ; SDK au dépôt reporté au premier `plan`. Décisions D1 à D14 du 2026-10-28 (22:20, `docs/GUIDE_RAILWAY.md` §12.1) : cible cadrée (D3) projet neuf `cpl-produit-test`, environnement `staging`, **non créée** ; D14 (PostgreSQL déclaré sous réserve) : ÉCART À ARBITRER (§11.9.5) ; premier `plan` (D6) et tout `apply` (D8) non autorisés. K8 : décidée le 2026-10-28 ; 17 valeur de référence, client épinglé, contrôle automatique (R1.7) ; version du gabarit relevée en R1.7, sans supposer que le SDK impose 17 (D14) | écrites, datées |
 
 ## R1. Mise en place et mode du fournisseur (avant toute autre étape)
 
@@ -55,7 +55,7 @@ Un seul point en ÉCHEC : **aucun `apply`**.
 | # | Contrôle | Attendu |
 |---|---|---|
 | R1.0.1 | Fichier appliqué | `.railway/railway.ts` au commit relevé (`git --no-pager log -1 -- .railway`), revu ; export `partial = "cpl-produit"` présent ; aucun autre fichier dans `.railway/` |
-| R1.0.2 | Environnement visé | nom de l'environnement affiché par le `plan` (« Environment … ») = environnement autorisé par le propriétaire ; jamais un environnement de restauration en cours (`CPL_MAINTENANCE=1`) |
+| R1.0.2 | Environnement visé | nom de l'environnement affiché par le `plan` (« Environment … ») = environnement autorisé par le propriétaire ; cible cadrée (D3, 2026-10-28) : projet `cpl-produit-test`, environnement `staging` (cible **non créée** ; le cadrage ne vaut pas autorisation, D6 et D8) ; projet lié = `cpl-produit-test` ; jamais un environnement de restauration en cours (`CPL_MAINTENANCE=1`) |
 | R1.0.3 | Propriété (`railway config partials list`) | avant le premier `apply` : aucune propriété nommée, ou seulement `cpl-produit` ; après : exactement `service.cpl-produit` et `volume.cpl-produit-data` |
 | R1.0.4 | Lecture du `plan` (`railway config plan`, valeurs masquées, sortie jointe au procès-verbal) | chaque ligne lue et expliquée |
 | R1.0.5 | Ressources créées | seulement `service.cpl-produit` et `volume.cpl-produit-data`, et seulement s'ils n'existent pas encore ; aucun service PostgreSQL créé (non déclaré) |
@@ -150,8 +150,8 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
 | `COMPOSITION.installee`, migrations CPL à la tête, schéma `pi_auth` | OK |
 | `Versions majeures PostgreSQL égales (serveur 17, pg_dump 17, pg_restore 17)` (K8, R1.7 automatique) | OK ; BLOQUANT (différentes ou non relevées) : STOP de R1.7 |
 | PI, VIR, PGDR `/health` sur la boucle locale | OK |
-| politique de conservation | **BLOQUANT tant que les durées `PI_CONSERVATION_*` ne sont pas décidées** |
-| `SAUVEGARDE_EXTERNE_SCRIPT` | **BLOQUANT tant que le stockage externe n'est pas choisi et raccordé** |
+| politique de conservation | **BLOQUANT tant que les durées `PI_CONSERVATION_*` ne sont pas inscrites** (cinq valeurs déjà décidées par le propriétaire, non encore inscrites dans le dépôt, D9) |
+| `SAUVEGARDE_EXTERNE_SCRIPT` | **BLOQUANT tant que le stockage externe n'est pas choisi et raccordé** (non sélectionné ; aucune sauvegarde de production ne doit dépendre du seul volume Railway, D11) |
 | aucun adaptateur VIR réel activé | ATTENTION tant que la gouvernance VIR n'autorise aucun fournisseur |
 
 Un BLOQUANT de conservation ou de sauvegarde externe n'arrête pas la réception **technique** (il interdit

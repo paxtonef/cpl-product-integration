@@ -34,6 +34,12 @@ toute mise en service ; toute différence : **STOP** (§11.2.1). Suite de K8 (d�
 l'image (`postgresql-client-17`) ; un contrôle **automatique et bloquant** (`deploy/railway/versions_postgresql.sh`)
 précède toute sauvegarde et toute restauration (`taches.sh`, code 5) et fait partie de `taches.sh verifier`.
 
+**Décisions D1 à D14 du propriétaire (2026-10-28, 22:20) et ratification de la passe K8b (2026-10-29, 00:33) :**
+consignées au §12. Elles constituent un cadrage proposé : ni souscription, ni engagement financier, ni
+autorisation de création d'infrastructure. Cible cadrée (D3) : projet Railway neuf `cpl-produit-test`,
+environnement `staging`, **non créée**. Aucun `plan`, `apply`, `login`, `link`, déploiement ni push autorisé
+(D6 et D8 non données).
+
 ## 1. Architecture
 
 | Élément | Railway | Contenu |
@@ -83,15 +89,19 @@ docker build --platform linux/amd64 -f "$CONTEXTE/Dockerfile" -t cpl-produit:<co
 ```
 
 Accès réseau de la construction : images de base (Docker Hub, `python:3.14.2-slim-trixie` épinglée par
-empreinte), paquets Debian, PyPI et npm (verrous livrés). Les paquets Debian ne sont pas épinglés
-(version de la distribution au moment de la construction). Supprimer le contexte après construction.
+empreinte), paquets Debian, PyPI et npm (verrous livrés). Les paquets Debian ne sont pas épinglés en
+version exacte (version de la distribution au moment de la construction) ; seule la version **majeure** du
+client PostgreSQL est fixée, par le nom du paquet `postgresql-client-17` (suite de K8, §11.2.1). Supprimer le
+contexte après construction.
 
 ## 4. Registre privé et transfert ultérieur (non fait)
 
 Railway ne tire une image privée qu'avec le **forfait Pro** (Free, Trial et Hobby exclus) : condition du
 déploiement. Registre compatible : par exemple GitHub Container Registry privé (jeton en lecture
-`read:packages` saisi dans les identifiants de registre du service) ou Docker Hub privé. Transfert, après
-décision :
+`read:packages` saisi dans les identifiants de registre du service) ou Docker Hub privé. Forfait (D2, §12.1) :
+Railway Pro **envisagé, non souscrit** ; plafond de 30 USD/mois **proposé, à confirmer** selon le tarif et les
+ressources nécessaires ; **aucune dépense autorisée**. Registre privé (D11) : à confirmer avec les conditions
+effectives du forfait. Transfert, après décision :
 
 ```bash
 docker tag cpl-produit:<commit PI> <registre>/<espace>/cpl-produit:<commit PI>
@@ -100,7 +110,8 @@ docker push <registre>/<espace>/cpl-produit:<commit PI>     # paquet PRIVÉ ; ja
 
 ## 5. Services, volume, variables
 
-1. Projet Railway ; service PostgreSQL du projet.
+1. Projet Railway (cible cadrée D3 : projet neuf `cpl-produit-test`, environnement `staging`, **non créée**) ;
+   service PostgreSQL du projet.
 2. Service `cpl-produit` depuis l'image privée (identifiants du registre dans ses réglages), une réplique.
 3. Volume attaché au service, point de montage `/data`.
 4. Variables : `deploy/railway/variables.exemple` (secrets scellés, saisis dans Railway) ;
@@ -133,7 +144,9 @@ fois (verrou `/data/verrous/taches.lock`). Aucune tâche réelle n'est créée n
   code 3 — **la copie sur le volume n'est pas une sauvegarde externe.**
 - `verifier-sauvegarde` (`SOURCE=<dossier>`) : intégrité d'une sauvegarde, lecture seule, sans clé.
 - `purge [--executer]`, `nettoyage [--executer]` : simulation par défaut ; exécution refusée sans politique
-  explicite (durées PI non décidées ; aucune remplacée par `illimitee`). VIR purge à 30 jours (approuvé).
+  explicite (durées PI : cinq valeurs déjà décidées par le propriétaire, **non encore inscrites dans le dépôt**,
+  D9 ; variables `PI_CONSERVATION_*` laissées vides, purge non activée ; aucune remplacée par `illimitee`). VIR
+  purge à 30 jours (approuvé).
 - `restaurer` : redéployer avec `CPL_MAINTENANCE=1` (montage arrêté), copier la sauvegarde sur le volume
   (lisible par `cpl-produit`), `SOURCE=<dossier> taches.sh restaurer` (migrations, sessions révoquées,
   conservation ; verrou `RESTAURATION_A_PURGER` tant que ce n'est pas abouti). Sans politique : code 1,
@@ -326,7 +339,9 @@ Un relevé impossible n'est jamais un succès. Lecture seule : une seule requêt
 Non couverts (voulu, consigné) : `deploy/sauvegarder.sh` et `deploy/restaurer.sh` appelés directement, hors de
 `taches.sh` (installation systemd hors Railway, client de la distribution de l'hôte : K8 est une règle
 Railway) ; `taches.sh finir-restauration` (n'appelle ni `pg_dump` ni `pg_restore`, et n'est accepté qu'après
-`restaurer`) ; `taches.sh verifier-sauvegarde` (lecture seule, `pg_restore --list`, sans serveur).
+`restaurer`) ; `taches.sh verifier-sauvegarde` (lecture seule, `pg_restore --list`, sans serveur). Le sort des
+appels directs est regroupé au §12.2 (point 9) avec celui des points d'entrée non couverts par la garde K1 (une seule
+entrée, sur autorisation distincte).
 
 **Écart entre le client de l'image et le serveur de la cible de restauration (R7)** : `taches.sh restaurer`
 sur la cible refuse avant toute écriture (code 5) : ni verrou des tâches, ni `RESTAURATION_A_PURGER`, base
@@ -353,6 +368,12 @@ fictifs. **CONFIRMÉ** = constaté localement dans cette passe ; **NON EXÉCUTÉ
 | K12 : formes a, b (chemin installé, nom nu), deux fois chacune ; forme c ; base injoignable | a, b : code 0, `031 (head)`, idempotent, aucun montage ; c : code 2, base non migrée ; injoignable : code 1 | CONFIRMÉ |
 | **Refus, serveur PostgreSQL 16.13** : `taches.sh sauvegarde`, puis `taches.sh restaurer` (maintenance) | code 5, `Versions majeures PostgreSQL différentes (serveur 16, pg_dump 17, pg_restore 17)` ; aucune sauvegarde, ni verrou des tâches, ni `RESTAURATION_A_PURGER` ; volume (état et empreintes) et base (empreinte du vidage) inchangés ; `taches.sh verifier` : BLOQUANT | CONFIRMÉ |
 | Mêmes contrôles sur Railway (serveur du gabarit, image déployée, cible R7) | exigent Railway (R1.7, R6, R7) | NON EXÉCUTÉ |
+
+**Vidages de `pg_dump` 17.11 (fait constaté lors de la passe K8b, 2026-10-28).** Les vidages bruts de `pg_dump`
+17.11 comportent des lignes `\restrict` (et `\unrestrict`) à clé aléatoire : deux vidages identiques peuvent donc
+avoir des empreintes différentes. `SHA256SUMS` (`deploy/sauvegarder.sh`), `deploy/restaurer.sh` et
+`deploy/verifier_sauvegarde.sh` calculent l'empreinte d'un fichier une fois puis la relisent sur ce même
+fichier : aucun script du dépôt ne compare deux vidages entre eux (constaté par recherche le 2026-10-29).
 
 ### 11.3 Volume `/data`
 
@@ -415,7 +436,8 @@ volume : déclenchement par `railway ssh`, manuel ou depuis un poste de l'exploi
 Sauvegardes natives de Railway (volumes) : quotidienne (gardée 6 jours), hebdomadaire (27 jours), mensuelle
 (89 jours) ; restauration **dans le même projet et le même environnement** seulement ; **l'effacement d'un
 volume supprime ses sauvegardes**. Elles peuvent compléter le dispositif, **pas** tenir lieu de sauvegarde
-externe.
+externe. Décision D11 du propriétaire (2026-10-28) : **aucune sauvegarde de production ne doit dépendre du seul
+volume Railway** ; stockage externe des sauvegardes **non sélectionné**.
 
 ### 11.6 HTTPS et sécurité
 
@@ -644,7 +666,7 @@ Page `/infrastructure-as-code`, « Multi-repo projects » et « Ownership rules 
 |---|---|---|
 | `service.cpl-produit` : une réplique, volume sur `/data`, pré-déploiement, `/health`, 8 variables (2 littérales, 6 `preserve()`) | **possédé** dès le premier `apply` | PRÉPARÉ ; NON VÉRIFIÉ sur Railway |
 | `volume.cpl-produit-data`, monté sur `/data` | **possédé** dès le premier `apply` | PRÉPARÉ ; NON VÉRIFIÉ sur Railway |
-| Service PostgreSQL | **non possédé** : non déclaré, laissé tel quel ; décision du propriétaire « déclarer » (B, suite de K8), mise en œuvre suspendue faute de moyen établi d'exprimer 17 (§11.9.5) | CONFIRMÉ (sémantique) ; NON VÉRIFIÉ sur Railway |
+| Service PostgreSQL | **non possédé** : non déclaré, laissé tel quel ; décision du propriétaire « déclarer » (B, suite de K8 ; D14, sous réserve), mise en œuvre suspendue faute de moyen établi d'exprimer 17 : écart à arbitrer (§11.9.5) | CONFIRMÉ (sémantique) ; NON VÉRIFIÉ sur Railway |
 | Toute autre ressource de l'environnement (cible de restauration, futur stockage, autres services) | non possédée tant qu'elle n'est pas déclarée | CONFIRMÉ (sémantique) |
 | Adresse générée, domaine, proxy TCP | rien de déclaré (« Generated Railway service domains are not included ») | CONFIRMÉ |
 
@@ -674,8 +696,8 @@ destructifs **sans confirmation** (`/cli/config`).
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | littérale `"15"` | « user-provided configuration variable » (page `/deployments/deployment-teardown`) ; aucun champ IaC documenté pour le délai d'arrêt | PRÉPARÉ ; effet NON VÉRIFIÉ |
 | `DATABASE_URL` | `preserve()` ; valeur composée saisie dans l'interface | une chaîne qui assemble des références (`postgresql+psycopg2://${{Postgres.PGUSER}}:…`) n'est pas documentée en IaC : le SDK la compile en littérale, sans dire si Railway l'interprète ; `db.env.DATABASE_URL` donnerait `postgresql://` nu, inutilisable (§5) | PRÉPARÉ ; NON VÉRIFIÉ |
 | `PI_PUBLIC_ORIGIN` | `preserve()` | dépend de l'adresse attribuée par Railway | PRÉPARÉ |
-| `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` | `preserve()` ; valeurs saisies et scellées dans l'interface | aucun moyen documenté de créer ou sceller un secret depuis le fichier | PRÉPARÉ |
-| Fournisseur VIR (`VIR_REGCHECK_*`, `VIR_VINCARIO_*`), `PI_CONSERVATION_*`, `SAUVEGARDE_EXTERNE_SCRIPT`, `PGDR_V1_MANIFEST`, `CPL_MAINTENANCE` | **non déclarées** | sans valeur décidée ; une variable du fournisseur VIR créée vide empêche VIR de démarrer (§11.8) | — |
+| `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` | `preserve()` ; valeurs saisies et scellées dans l'interface | aucun moyen documenté de créer ou sceller un secret depuis le fichier ; D12 : secrets de production différés, générés sur le poste du propriétaire au moment de la préparation de production ; `VIR_DATA_ENCRYPTION_KEY` conservée dans un coffre indépendant de Railway, avec une procédure de récupération vérifiée ; D7 : saisis dans Railway seulement au moment nécessaire, avant un `apply` qui les exige | PRÉPARÉ |
+| Fournisseur VIR (`VIR_REGCHECK_*`, `VIR_VINCARIO_*`), `PI_CONSERVATION_*`, `SAUVEGARDE_EXTERNE_SCRIPT`, `PGDR_V1_MANIFEST`, `CPL_MAINTENANCE` | **non déclarées** | sans valeur inscrite (fournisseur VIR suspendu, D10 ; durées `PI_CONSERVATION_*` décidées mais non inscrites, D9) ; une variable du fournisseur VIR créée vide empêche VIR de démarrer (§11.8) | — |
 | Variables de l'image (Dockerfile), `PORT` | non déclarées | fixées par l'image ; `PORT` injecté par Railway | — |
 
 `preserve()` (référence) : « keep the value that is already set in Railway », « mainly used for imported
@@ -717,7 +739,7 @@ never sealed, into `.railway/railway.ts` ») ; tout identifiant de registre dans
 | Source (image privée) et identifiants du registre | **source omise** : « Omit `source` when `.railway/railway.ts` should manage service settings but not declare a GitHub repository or Docker image ». Le SDK compile alors un service `empty`. À la création d'un service qui n'existe pas encore : service sans source attendu, non documenté. Image et identifiants (forfait Pro) saisis dans l'interface ; registre non décidé | PRÉPARÉ ; NON VÉRIFIÉ |
 | Politique de redémarrage | interface (défaut `On Failure`, 10) | interface |
 | Délai d'arrêt | variable littérale (§11.9.4) | PRÉPARÉ |
-| PostgreSQL privé | **non déclaré** (décision B, mise en œuvre suspendue ci-dessous) ; « Public Access » interdit, contrôlé en R3.2 | DÉCLARATION NON RÉALISÉE |
+| PostgreSQL privé | **non déclaré** (décision B, mise en œuvre suspendue ci-dessous ; D14 : écart à arbitrer) ; « Public Access » interdit, contrôlé en R3.2 | DÉCLARATION NON RÉALISÉE ; ÉCART À ARBITRER |
 | Version PostgreSQL | règle K8 (§11.2.1) : version majeure du serveur égale à celle de `pg_dump`/`pg_restore` de l'image ; contrôle de réception R1.7 obligatoire ; différence = STOP | décidée ; NON VÉRIFIÉ sur Railway |
 | Domaine public | aucun | — |
 
@@ -761,6 +783,20 @@ produirait une autre version majeure que celle de l'image conduirait à un STOP 
 PostgreSQL reste créé dans l'interface (gabarit), non possédé par le partial ; §11.9.1 à §11.9.4, R1.0.3 et
 R1.0.5 sont donc inchangés.
 
+**Décision D14 du propriétaire (2026-10-28, 22:20) : ÉCART À ARBITRER.** D14 : « PostgreSQL déclaré dans le
+fichier IaC, sous réserve que sa gestion par le SDK soit confirmée. Version majeure contrôlée lors de la
+réception, sans supposer que le SDK impose PostgreSQL 17. » La réserve n'est pas levée : le seul moyen documenté
+(`postgres()`) n'accepte que la région et le graphe compilé donne l'image `postgres-ssl:18`, alors que le client
+de l'image est épinglé en 17 et que le contrôle automatique refuse toute sauvegarde et toute restauration sur
+versions majeures inégales. Déclarer la ressource produirait donc un serveur incompatible. PostgreSQL **n'est
+pas déclaré** ; aucune déclaration par contournement (image arbitraire, tag non documenté, `database()`).
+Options, **aucune choisie** (décision du propriétaire) :
+- **A** — laisser PostgreSQL dans l'interface (forme actuelle du fichier) ;
+- **B** — le déclarer avec l'image du SDK et adapter l'image CPL à 18 par une passe distincte (point 4 de K8) ;
+- attendre une option de version documentée dans le SDK.
+
+Dans tous les cas, la version majeure est contrôlée à la réception (R1.7, relevé automatique).
+
 #### 11.9.6 `plan` et `apply` futurs (NON EXÉCUTÉS)
 
 Préalables : autorisation distincte du propriétaire ; projet et environnement existants ; CLI Railway 5.42.1
@@ -772,9 +808,13 @@ fichier par la CLI) ; il devient **nécessaire** seulement au premier `plan`, qu
 **reporté** à cette autorisation.
 
 Ordre de création (suite de K8, point 5, décision du propriétaire) : préparation locale → validation →
-environnement Railway **de test** ; **aucun déploiement en production à ce stade**. L'environnement de test
-dépend de décisions encore ouvertes (forfait et plafond de coût, registre privé) ; tout `apply`, y compris
-dans l'environnement de test, reste soumis à R1.0 et à l'autorisation écrite distincte du propriétaire.
+environnement Railway **de test** ; **aucun déploiement en production à ce stade**. Cible cadrée (D3,
+2026-10-28) : projet neuf et dédié `cpl-produit-test`, environnement `staging`, sans rattachement à un projet
+existant ; **non créée**. L'environnement de test dépend de décisions encore ouvertes (forfait et plafond de
+coût, registre privé : D2, D11) ; premier `plan` : autorisation distincte, **non donnée** (D6) ; tout `apply`,
+y compris dans l'environnement de test, reste soumis à R1.0 et à un accord écrit, daté, associé à un commit, un
+environnement et un `plan` déterminés, **non donné** (D8) ; ordre de création conditionnel à la lecture du `plan`
+(D7, sémantique de `preserve()`).
 
 1. `railway config partials list` : propriété actuelle de l'environnement.
 2. `railway config plan`, valeurs masquées ; sortie jointe au procès-verbal ; puis contrôle R1.0 de
@@ -799,16 +839,102 @@ Contrôles de réception encore nécessaires : R1.0 (nouveau), R1.3 (aucune comm
 du pré-déploiement, K12), R1.6 (`real`), R1.7 (égalité des versions majeures PostgreSQL, K8), R3.2
 (PostgreSQL privé).
 
-## 12. Décisions et conditions ouvertes (2026-10-28)
+## 12. Décisions et conditions ouvertes (2026-10-28 ; mise à jour du 2026-10-29)
 
-Décisions du propriétaire nécessaires (aucune n'est prise ici) : forfait Railway et registre privé ;
-exposition pendant la réception (aucune adresse et réception par `railway ssh` seulement, ou adresse Railway
-temporaire) ; stockage externe des sauvegardes (fournisseur, chiffrement, durée distante) et activation
-éventuelle des sauvegardes natives ; durées `PI_CONSERVATION_*` ; fournisseur VIR, droits d'usage et
-commit de gouvernance VIR ; domaine. Garde contre le mode simulé : **décidée** (K1, 2026-10-28 : refus du
-démarrage hors `real`), mise en œuvre dans `demarrer.sh` (§11.4) ; reste à décider le sort des points
-d'entrée qu'elle ne couvre pas (unité systemd, lanceur appelé directement, commande de démarrage Railway,
-`create_production_app` sans lanceur). Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
+### 12.1 Décisions du propriétaire du 2026-10-28 (22:20)
+
+Tableau du propriétaire, repris tel que rédigé :
+
+| Point | Décision |
+|---|---|
+| D1 | Non à Docker ce soir. Passe K8 documentaire uniquement : contrôle des versions déclarées, règle d'égalité des versions majeures et mention explicite « épinglage non réalisé ». |
+| D2 | Railway Pro envisagé, non souscrit. Plafond proposé : 30 USD/mois, à confirmer selon le tarif et les ressources nécessaires. Aucune dépense autorisée. |
+| D3 | Projet Railway neuf et dédié, nommé `cpl-produit-test`, environnement `staging`. Aucun rattachement à un projet existant. |
+| D4 | Oui, ajout du SDK TypeScript `railway`, de `package.json` et du fichier de verrouillage à la racine, dans un commit distinct sur la branche de préparation. Pas besoin d'une nouvelle branche. |
+| D5 | Connexion par le propriétaire, sur son poste. Claude Code prépare les commandes et analyse les résultats, mais ne reçoit aucun identifiant Railway. |
+| D6 | Pas encore autorisé. Autorisation distincte après clôture de D1 à D5 et confirmation de la cible. |
+| D7 | Ordre conditionnel. Vérifier d'abord la sémantique de `preserve()` et le comportement du plan. Les secrets ne seront saisis dans Railway qu'au moment nécessaire, avant un `apply` qui les exige. |
+| D8 | Non autorisé. Tout `apply` devra faire l'objet d'un accord écrit, daté, associé à un commit, un environnement et un plan déterminés. |
+| D9 | En attente des cinq valeurs déjà décidées. Ne rien inventer et ne pas activer la purge avant leur récupération. |
+| D10 | Suspendu. Aucun fournisseur VIR réel sélectionné ou autorisé. |
+| D11 | Registre privé à confirmer avec les conditions effectives du forfait Railway. Stockage externe des sauvegardes non sélectionné ; aucune sauvegarde de production ne doit dépendre du seul volume Railway. |
+| D12 | Secrets de production différés. Génération sur le poste du propriétaire, au moment de la préparation de production. `VIR_DATA_ENCRYPTION_KEY` devra être conservée dans un coffre indépendant de Railway, avec une procédure de récupération vérifiée. |
+| D13 | Incident Docker non clos. Conserver les éléments factuels et examiner le mécanisme de signalement avant toute transmission. |
+| D14 | PostgreSQL déclaré dans le fichier IaC, sous réserve que sa gestion par le SDK soit confirmée. Version majeure contrôlée lors de la réception, sans supposer que le SDK impose PostgreSQL 17. |
+
+Limite d'autorisation (texte du propriétaire, 2026-10-28, 22:20) : « Ces décisions constituent un cadrage
+proposé, notamment pour le forfait, le plafond et les noms de ressources : elles ne valent ni souscription, ni
+engagement financier, ni autorisation de création d'infrastructure. La prochaine passe autorisée est donc
+limitée à K8 documentaire et à la préparation locale du SDK IaC, avec vérification du diff et un commit
+distinct. Aucun plan, apply, login, link, déploiement ou push pour l'instant. »
+
+**Ratification de la passe K8b (décision du propriétaire du 2026-10-29, 00:33).** Le propriétaire a ratifié la
+passe K8b (suite de K8), exécutée le 2026-10-28 d'environ 22:12 à environ 22:47 : commits `dea255e` (Dockerfile,
+contrôle, tests) et `fe02343` (documentation). Faits de cette passe : client PostgreSQL épinglé en 17
+(`postgresql-client-17`, 17.11, dépôts de l'image déjà configurés) ; contrôle de version automatique et bloquant
+(`deploy/railway/versions_postgresql.sh`) appelé par `taches.sh sauvegarde` et `taches.sh restaurer` avant le
+verrou, et signalé en BLOQUANT par `taches.sh verifier` ; suite V1 à 520 ; essais en conteneur ; Docker utilisé,
+ressources supprimées par identifiant, sans `prune`, inventaire final identique à la référence ; PostgreSQL
+déclaré non réalisé (le helper `postgres()` n'accepte que la région et compile l'image 18). D1, rédigée à 22:20,
+est **dépassée sur le point de l'épinglage** (« épinglage non réalisé ») pour la passe ratifiée ; elle reste
+valable pour la passe documentaire du 2026-10-29 : pas de Docker.
+
+Mise en œuvre dans ce dépôt (2026-10-29) :
+- **Cible (D3)** : projet `cpl-produit-test`, environnement `staging` ; cible cadrée, **non créée** (R0.5,
+  R1.0.2 de `docs/RECEPTION_RAILWAY.md`).
+- **Coût (D2)** : forfait Pro **envisagé, non souscrit** ; plafond de 30 USD/mois **proposé, à confirmer** ;
+  **aucune dépense autorisée** (§4).
+- **Sauvegardes (D11)** : aucune sauvegarde de production ne doit dépendre du seul volume Railway ; l'effacement
+  d'un volume supprime ses sauvegardes natives (§11.5) ; stockage externe non sélectionné ; registre privé à
+  confirmer avec les conditions effectives du forfait.
+- **Secrets (D12)** : générés sur le poste du propriétaire, au moment de la préparation de production ;
+  `VIR_DATA_ENCRYPTION_KEY` conservée dans un coffre indépendant de Railway, avec une procédure de récupération
+  **vérifiée** (R0.4) ; aucun secret généré à ce jour.
+- **Conservation (D9)** : cinq valeurs déjà décidées par le propriétaire, **non encore inscrites dans le
+  dépôt** ; variables `PI_CONSERVATION_*` laissées vides ; purge non activée (§7).
+- **VIR (D10)** : suspendu ; aucun fournisseur sélectionné ni autorisé ; variables du fournisseur non déclarées
+  (§11.9.4).
+- **Incident Docker (D13)** : non clos ; faits au rapport `RAILWAY_INFRA_K1_K12.md` (G.3) ; aucune transmission
+  ni signalement ; mécanisme de signalement à examiner par le propriétaire avant toute transmission.
+- **Ordre (D7) et autorisations (D6, D8)** : D6 (premier `plan`) et D8 (tout `apply`) **non données** ; R1.0.11
+  inchangé ; D7 conditionnel à la lecture du `plan` (sémantique de `preserve()`, §11.9.4).
+- **Version PostgreSQL (D14, K8)** : contrôle à la réception (R1.7, relevé automatique) ; ne pas supposer que le
+  SDK impose 17 ; déclaration de PostgreSQL : **ÉCART À ARBITRER** (§11.9.5).
+
+### 12.2 Décisions et conditions ouvertes (état du 2026-10-29)
+
+Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
+
+1. **Autorisation du premier `plan` (D6)**, puis **autorisation écrite de tout `apply` (D8)** ; ordre de création
+   dans l'environnement de test (interface puis premier `apply`, ou `apply` d'abord) : conditionnel (D7), au vu
+   du `plan` et des deux points non établis du §11.9.4.
+2. **Déclaration de PostgreSQL (D14)** : ÉCART À ARBITRER (§11.9.5) ; passe distincte d'adaptation de l'image à
+   PostgreSQL 18 (point 4 de K8) : non préparée, sur autorisation ; version du gabarit Railway **à constater**
+   (R1.7).
+3. **Forfait (D2)** : souscription et plafond à confirmer selon le tarif et les ressources ; **registre privé
+   (D11)** à confirmer avec les conditions effectives du forfait.
+4. **Stockage externe des sauvegardes (D11)** : non sélectionné (fournisseur, chiffrement, durée distante) ;
+   activation éventuelle des sauvegardes natives (complément seulement).
+5. **Durées `PI_CONSERVATION_*` (D9)** : décidées par le propriétaire, à récupérer et inscrire ; purge non
+   activée d'ici là.
+6. **Fournisseur VIR (D10)** : suspendu ; droits d'usage et commit de gouvernance VIR à venir.
+7. **Secrets de production (D12)** : différés ; coffre indépendant de Railway et procédure de récupération de
+   `VIR_DATA_ENCRYPTION_KEY` à mettre en place et vérifier.
+8. **Incident Docker (D13)** : non clos ; mécanisme de signalement à examiner avant toute transmission.
+9. **Points d'entrée non couverts, sur autorisation distincte** : par la garde K1 (unité systemd, lanceur appelé
+   directement, commande de démarrage Railway, `create_production_app` sans lanceur, §11.4) et par le contrôle
+   K8 (appels directs de `deploy/sauvegarder.sh` et `deploy/restaurer.sh`, notamment l'installation systemd hors
+   Railway, §11.2.1).
+10. **Exposition pendant la réception** (aucune adresse et réception par `railway ssh` seulement, ou adresse
+    Railway temporaire) ; **domaine**.
+11. **Pré-déploiement (K12)** : forme d'appel à vérifier en R1.5 ; valeur du délai non fixée.
+
+### 12.3 Consignations antérieures (2026-10-28), pour mémoire
+
+Conservées telles qu'écrites avant les décisions de 22:20 ; là où elles diffèrent, §12.1 et §12.2 priment.
+
+Garde contre le mode simulé : **décidée** (K1, 2026-10-28 : refus du démarrage hors `real`), mise en œuvre dans
+`demarrer.sh` (§11.4) ; sort des points d'entrée qu'elle ne couvre pas : §12.2, point 9.
 
 Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
 - **Méthode de configuration (K11)** : décision de travail du propriétaire du 2026-10-28, Infrastructure as
