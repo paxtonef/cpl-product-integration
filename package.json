@@ -1,0 +1,7 @@
+{
+  "name": "cpl-produit-iac",
+  "private": true,
+  "dependencies": {
+    "railway": "3.16.0"
+  }
+}
