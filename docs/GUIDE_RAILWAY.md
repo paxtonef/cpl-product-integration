@@ -319,7 +319,7 @@ Mise en œuvre (préparation locale, commit `dea255e` pour l'image, le contrôle
 | 1. PostgreSQL déclaré (B, C1/C2) | version 17 **non exprimable** par le moyen documenté (§11.9.5) : `.railway/railway.ts` inchangé | **DÉCLARATION NON RÉALISÉE** |
 | 2. Client épinglé en 17 | `deploy/railway/Dockerfile` installe `postgresql-client-17` (dépôts Debian trixie déjà configurés de l'image ; aucun dépôt ajouté, distribution de base inchangée) au lieu de `postgresql-client` ; image reconstruite : `pg_dump`/`pg_restore` 17.11 (essais ci-dessous) | CONFIRMÉ localement |
 | 3. Contrôle automatique et bloquant | `deploy/railway/versions_postgresql.sh` (ci-dessous) | CONFIRMÉ localement ; NON EXÉCUTÉ sur Railway |
-| 4. SDK Railway au dépôt | usage **identifié**, **nécessaire** seulement au premier `plan`, non autorisé : ajout reporté (§11.9.6) | reporté |
+| 4. SDK Railway au dépôt | usage **identifié**, **nécessaire** seulement au premier `plan`, non autorisé : ajout reporté (§11.9.6) ; depuis, ajouté le 2026-10-29 sur décision D4 (§11.9.6) | reporté ; ajouté (D4) |
 | 5. Ordre de création | préparation locale → validation → environnement Railway **de test** ; aucune production (§11.9.6) | consigné |
 
 **Contrôle automatique (`deploy/railway/versions_postgresql.sh`)**, écrit une seule fois, appelé par :
@@ -625,7 +625,8 @@ n'est pas résolu au-delà de cette préparation locale.
 Fichier : `.railway/railway.ts`, écrit à la main d'après la référence (aucune commande de la CLI Railway,
 ni `init`, ni `pull`, ni `migrate`). Vérifié hors dépôt, sans compte Railway : types (paquet `railway` 3.16.0,
 TypeScript 5.9.3, mode strict) et graphe compilé par le SDK (évalué hors CLI). **Jamais évalué par Railway :
-aucun `plan`, aucun `apply`.** Aucun `package.json` ni `node_modules` n'est ajouté au dépôt.
+aucun `plan`, aucun `apply`.** SDK à la racine du dépôt depuis le 2026-10-29 (D4) : `package.json` et
+`package-lock.json` (`railway` 3.16.0, version exacte), sans `node_modules` dans le dépôt (§11.9.6).
 
 **Décisions du propriétaire du 2026-10-28 (21:29)** : `.railway/railway.ts` **reste en place**, à son
 emplacement, sans changement ; l'installation de **TypeScript 5.9.3** (bloc-notes, hors dépôt, supprimé
@@ -672,6 +673,15 @@ Page `/infrastructure-as-code`, « Multi-repo projects » et « Ownership rules 
 
 Graphe compilé localement (SDK 3.16.0, hors CLI) : partial `cpl-produit`, deux ressources exactement
 (`service.cpl-produit`, `volume.cpl-produit-data`), aucune commande de démarrage, aucune source, aucun domaine.
+Revérifié le 2026-10-29 avec le SDK installé depuis le verrou du dépôt : inventaire inchangé.
+
+**Nom du projet (D3, 2026-10-29).** `project(name, …)` exige un nom (type `string`) ; la référence documente
+`ctx.projectName` comme « The linked Railway project name ». Le fichier garde `ctx.projectName ?? …` : sous la
+CLI, le nom est celui du projet lié ; le repli ne sert qu'hors CLI. Repli changé de `cpl-produit` en
+`cpl-produit-test` (cible D3). Évalué localement : sans `projectName`, graphe nommé `cpl-produit-test` ; avec un
+`projectName` fourni, graphe nommé d'après lui. Ce que la CLI fait d'un nom différent du projet lié (renommage
+ou non) : non documenté, moteur dans la CLI, **NON VÉRIFIÉ** ; tout renommage proposé par un `plan` : arrêt
+(§11.9.6).
 
 #### 11.9.3 Conséquences d'une suppression dans le fichier
 
@@ -775,7 +785,10 @@ celle de K11) :
   `ghcr.io/railwayapp-templates/postgres-ssl:18`, donc PostgreSQL **18**, pas 17 ; **CONFIRMÉ** (SDK) ;
 - le SDK exporte aussi `database(name, engine, { image })`, qui accepterait une image quelconque : **absent de la
   référence**, et aucun tag 17 de l'image Railway n'est documenté ; non utilisé (ni image arbitraire, ni tag
-  non documenté, ni saisie dans l'interface).
+  non documenté, ni saisie dans l'interface) ;
+- revérifié le 2026-10-29 sur le SDK installé depuis le verrou du dépôt (même version 3.16.0 ; référence relue,
+  identique à celle de K8b) : `postgres("postgres")` accepté en mode strict, graphe `database.postgres`, image
+  `ghcr.io/railwayapp-templates/postgres-ssl:18` ; **CONFIRMÉ** (SDK).
 
 Conséquence : la décision du propriétaire est « déclarer » ; sa mise en œuvre est **suspendue** faute de moyen
 établi d'exprimer 17 ; `.railway/railway.ts` est **inchangé** (même empreinte qu'en K11). Une déclaration qui
@@ -802,10 +815,13 @@ Dans tous les cas, la version majeure est contrôlée à la réception (R1.7, re
 Préalables : autorisation distincte du propriétaire ; projet et environnement existants ; CLI Railway 5.42.1
 au moins (minimum exigé par le SDK 3.16.0) et `railway login`, `railway link`, sur le poste de l'exploitant ;
 SDK `railway` installé à la racine du dépôt, ce que la CLI exige (« Install the SDK from the repository root »,
-documentation relue en K11) : ajout d'un `package.json` et d'un verrou, **non fait ici**. Suite de K8, point 4
-(« ajouter uniquement si son usage est nécessaire et identifié ») : l'usage est **identifié** (évaluation du
-fichier par la CLI) ; il devient **nécessaire** seulement au premier `plan`, qui n'est pas autorisé ; l'ajout est
-**reporté** à cette autorisation.
+page `/cli/config`, relue le 2026-10-29). Décision D4 du propriétaire (2026-10-28, 22:20) : ajout fait le
+2026-10-29, dans un commit distinct : `package.json` (privé, une seule dépendance, `railway` en version exacte
+3.16.0, aucun script) et `package-lock.json` (3 paquets du registre npm officiel, aucun script d'installation,
+aucune dépendance git ni locale), produits sans `node_modules` ni script d'installation ; `/node_modules/` ignoré
+à la racine. TypeScript n'est pas ajouté au dépôt. Sans effet sur l'image : le contexte de construction contient
+le clone de PI (fichiers racine compris), mais l'installateur ne lance `npm ci` que dans la copie de `frontend/`,
+qui a son propre `package.json`.
 
 Ordre de création (suite de K8, point 5, décision du propriétaire) : préparation locale → validation →
 environnement Railway **de test** ; **aucun déploiement en production à ce stade**. Cible cadrée (D3,
@@ -815,6 +831,54 @@ coût, registre privé : D2, D11) ; premier `plan` : autorisation distincte, **n
 y compris dans l'environnement de test, reste soumis à R1.0 et à un accord écrit, daté, associé à un commit, un
 environnement et un `plan` déterminés, **non donné** (D8) ; ordre de création conditionnel à la lecture du `plan`
 (D7, sémantique de `preserve()`).
+
+**Procédure du premier `plan` (D5) — à lire et exécuter par le propriétaire, sur son poste, après autorisation
+D6 ; NON EXÉCUTÉE.** Claude Code ne lance aucune de ces commandes et ne reçoit aucun identifiant Railway
+(ni jeton, ni identifiant de projet ou d'environnement). Formes relues le 2026-10-29 dans la documentation
+(pages `/cli/config`, `/cli/login`, `/cli/link`, `/infrastructure-as-code`) ; au poste, l'aide de la CLI
+(`railway config plan --help`, `railway link --help`) **prime** si elle diffère : le signaler alors à
+l'assistant avant de poursuivre.
+
+Préalables :
+1. D6 donnée par écrit (datée, visant ce commit et cet environnement).
+2. Cible créée par le propriétaire : projet neuf `cpl-produit-test`, environnement `staging` (D3), sans
+   rattachement à un projet existant.
+3. CLI Railway installée, **5.42.1 au moins** (`railway --version`). Ce minimum est exigé par le SDK 3.16.0
+   (message du SDK : « requires Railway CLI 5.42.1 or newer ») ; la documentation relue ne donne pas de version
+   et renvoie à `/cli#installing-the-cli`.
+4. Commit relevé, worktree propre : `git --no-pager log -1 --format='%H %s'`, `git --no-pager log -1 -- .railway`
+   et `git status --short` (vide).
+5. À la racine du dépôt : `npm ci --ignore-scripts`, puis `npm ls railway` → `railway@3.16.0` (verrou du dépôt ;
+   `node_modules/` est ignoré par Git).
+
+Commandes, dans cet ordre, à la racine du dépôt :
+
+```bash
+railway login                       # navigateur ; sans navigateur : railway login --browserless
+railway link --project cpl-produit-test --environment staging   # ou « railway link », interactif
+git status --short --ignored -- .railway
+railway config partials list
+railway config plan                 # valeurs masquées par défaut
+```
+
+- `railway link` : la page `/cli/link` indique que le lien est enregistré « in a `.railway` directory in your
+  project root », dossier qui contient déjà `.railway/railway.ts` ; le nom du fichier écrit n'est pas documenté
+  (**NON VÉRIFIÉ** ; à rapprocher de R1.0.1, « aucun autre fichier dans `.railway/` »). Si `git status` montre
+  un fichier nouveau sous `.railway/` : ne pas le commiter, ne pas en coller le contenu (identifiants du projet
+  et de l'environnement), signaler son nom seulement.
+- Aucun `RAILWAY_TOKEN` ni `RAILWAY_API_TOKEN` dans l'environnement (connexion par `railway login`, D5).
+- **Interdits** : `--show-values`, `--decrypt-variables` ; `apply` sous toutes ses formes (`railway config
+  apply`, `apply --plan`, `migrate --apply`) ; `pull --include-variables` ; `init --force`.
+
+Retour à l'assistant : la sortie de `railway config partials list` et celle de `railway config plan`, collées
+après relecture par le propriétaire, sans aucune valeur secrète. Grille de lecture : R1.0 de
+`docs/RECEPTION_RAILWAY.md` (environnement `staging` du projet `cpl-produit-test` en R1.0.2, propriété en
+R1.0.3, ressources créées, modifiées, supprimées en R1.0.5 à R1.0.7, variables en R1.0.8 et R1.0.9).
+
+Arrêt : **aucun `apply`** (D8). Toute ligne destructive, tout nom de projet modifié (renommage), toute variable
+supprimée : arrêt immédiat et retour à l'assistant.
+
+Suite, seulement après accord écrit D8 visant un `plan` relu :
 
 1. `railway config partials list` : propriété actuelle de l'environnement.
 2. `railway config plan`, valeurs masquées ; sortie jointe au procès-verbal ; puis contrôle R1.0 de
