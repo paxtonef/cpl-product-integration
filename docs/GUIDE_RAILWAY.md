@@ -858,7 +858,7 @@ EXÉCUTÉE.**
 |---|---|
 | **DÉCIDÉ** | méthode hors IaC ; version majeure 17 ; image `postgres-ssl` figée par empreinte ; réseau privé |
 | **PRÉPARÉ** | procédure de configuration explicite ci-dessous, à adapter à l'image référencée par empreinte |
-| **NON VÉRIFIÉ** | fonctionnement réel sur Railway ; acceptation par l'interface Railway d'une image référencée par empreinte (`image@sha256:…`) ; affichage par Railway de l'empreinte de l'image exécutée ; variables `PG*` créées à la main ; `PGDATA` ; montage et valeurs par défaut du volume ; compatibilité du partial avec une ressource créée à la main ; confirmation de l'empreinte (correspondance au registre établie, ci-dessous) |
+| **NON VÉRIFIÉ** | fonctionnement réel sur Railway ; acceptation par l'interface Railway d'une image référencée par empreinte (`image@sha256:…`) ; affichage par Railway de l'empreinte de l'image exécutée ; variables `PG*` créées à la main ; `PGDATA` ; montage et valeurs par défaut du volume ; compatibilité du partial avec une ressource créée à la main ; confirmation de l'empreinte (correspondance au registre établie et ratifiée, ci-dessous) |
 | **ACCEPTÉ SOUS RÉSERVE** | risque de support Railway : le service PostgreSQL 17 configuré hors du gabarit standard peut ne pas bénéficier du même support ; limitation documentée ici et au §12, sans valeur de garantie de support |
 | **NON AUTORISÉ** | création de ressources, exécution sur Railway |
 
@@ -884,16 +884,20 @@ empreinte recalculée en SHA-256 sur les octets reçus est égale à la valeur d
 
 | Maillon | Valeur | Statut |
 |---|---|---|
-| Index OCI multiarchitecture (`application/vnd.oci.image.index.v1+json`), candidat ; `:17` et `:17.11` y pointaient à la lecture | `sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e` | CONFIRMÉ (registre) |
-| Manifeste `linux/amd64` référencé par cet index (seule entrée de cette plateforme) | `sha256:577cdc1eaefeaed71abe813ed915c153402175f6d465987cba309c44a4ba6d46` | CONFIRMÉ (registre) |
+| Index OCI multiarchitecture (`application/vnd.oci.image.index.v1+json`), candidat ; `:17` et `:17.11` y pointaient à la lecture | `sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e` | CONFIRMÉ (registre) ; RATIFIÉE par le propriétaire (30 octobre 2026) |
+| Manifeste `linux/amd64` référencé par cet index (seule entrée de cette plateforme) | `sha256:577cdc1eaefeaed71abe813ed915c153402175f6d465987cba309c44a4ba6d46` | CONFIRMÉ (registre) ; RATIFIÉE par le propriétaire (30 octobre 2026) |
 | Blob de configuration de ce manifeste | `sha256:5c27255094a1812556a2f75e47c452644df49a02ce555adb2a3de994467b6577` | CONFIRMÉ (registre) |
 | Image PostgreSQL de majeure 17 **déclarée** : `PG_MAJOR=17`, `PG_VERSION=17.11-1.pgdg13+2`, `amd64`/`linux`, créée le 2026-10-23T22:32:35Z, chemin binaire `/usr/lib/postgresql/17/bin` | configuration ci-dessus | CONFIRMÉ (métadonnées) ; image non exécutée |
 | Source : `org.opencontainers.image.revision` = `09ff77dca25f9af407827b9f27c7de9c5c660790` ; à cette révision, `Dockerfile.17` déclare `POSTGRES_VERSION=17`, base `postgres:17-trixie` | dépôt `railwayapp-templates/postgres-ssl` | CONFIRMÉ (source) ; lien par l'étiquette de l'image, non par reconstruction |
 
-Index approuvé → manifeste `linux/amd64` → image PostgreSQL 17 : **correspondance établie au registre**. Pour le
-contrôle de provenance de R1.7, seules ces deux empreintes (index, ou manifeste `linux/amd64`) sont reliées à la
-référence ; l'autre manifeste de l'index (`arm64`) ne relève pas de cette chaîne. L'empreinte de référence reste
-**candidate**, inchangée. Un serveur de registre résout `nom@sha256:…` (constaté) ; cela ne démontre **rien** de
+Index approuvé → manifeste `linux/amd64` → image PostgreSQL 17 : **correspondance établie au registre**. Correspondance
+de l'index et du manifeste `linux/amd64` : **RATIFIÉE par le propriétaire (30 octobre 2026)**, §12.1.1. Pour le contrôle de provenance de R1.7, seules ces deux
+empreintes (index, ou manifeste `linux/amd64`) sont reliées à la référence ; seule `linux/amd64` est retenue, l'autre
+manifeste de l'index (`arm64`) est **exclu du périmètre approuvé**. L'empreinte de référence reste **candidate**,
+inchangée. **Reste à remplir, inchangée par cette ratification, ni levée ni réduite :** la condition avant toute
+création (confirmer l'empreinte, `linux/amd64`, prise en charge de la référence par empreinte dans Railway, affichage
+par Railway de l'empreinte exécutée). Cette ratification n'autorise aucune création de ressource Railway, aucun
+`plan`, aucun `apply` ni aucune dépense. Un serveur de registre résout `nom@sha256:…` (constaté) ; cela ne démontre **rien** de
 l'interface Railway : prise en charge de cette référence **NON VÉRIFIÉE**. La version réellement exécutée reste à
 constater (R1.7, K8).
 
@@ -1184,16 +1188,47 @@ sur Railway. D6 (plan) et D8 (apply) ne sont toujours pas accordées.
 - Compatibilité du partial avec une ressource créée à la main : **NON VÉRIFIÉE**. La déclaration de PostgreSQL reste
   absente de `.railway/railway.ts`. Ordre de création par rapport au premier `plan` : non décidé (D7, §11.9.6).
 
+#### Décisions du propriétaire du 30 octobre 2026, 11:35
+
+Texte du propriétaire, repris tel quel.
+
+**Phrase « et inversement » (R1.7) : RATIFIÉE.**
+Les deux contrôles de R1.7 sont indépendants : la conformité des versions majeures PostgreSQL (K8) ne prouve pas la provenance de l'image ; la conformité de provenance ne prouve pas l'égalité des versions majeures. La réception exige la réussite des deux contrôles. La phrase « La réussite de K8 ne compense pas un échec de provenance, et inversement » est conservée ; sa mention comme décision du propriétaire est désormais exacte.
+
+**Décisions RATIFIÉES le 30 octobre 2026 :**
+
+1. **Empreintes** : index `sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e` et manifeste `linux/amd64` `sha256:577cdc1eaefeaed71abe813ed915c153402175f6d465987cba309c44a4ba6d46` reconnus comme correspondants.
+2. **Secrets** : secrets propres à `staging`, distincts de ceux de production, sans génération ni saisie autorisée.
+3. **Architecture** : seule `linux/amd64` est retenue ; `arm64` est exclue du périmètre approuvé.
+
+*Cette ratification n'autorise aucune création de ressource Railway, aucun `plan`, aucun `apply` ni aucune dépense.*
+
+**Positions du propriétaire (30 octobre 2026), NON ratifiées comme décisions formelles :**
+
+- **R1.0.9 / §11.9.4** : ne pas modifier les exigences avant d'avoir établi le comportement de `preserve()` lors de la création initiale du service. **Ouvert.**
+- **D2 / D6** : séparer l'autorisation du premier `plan` de celle de créer le projet Railway et d'engager des dépenses ; aucune autorisation implicite. Cette séparation n'en accorde aucune.
+- **D7** : la décision sur l'ordre de création reste ouverte jusqu'à résolution du point R1.0.9 / §11.9.4. **Ouvert.**
+
+**Inchangé :** la condition de l'empreinte avant toute création (confirmer l'empreinte, `linux/amd64`, prise en charge de la référence par empreinte dans Railway, affichage par Railway de l'empreinte exécutée) reste telle que consignée. Le propriétaire n'a pas modifié cette condition ; ne pas la lever ni la réduire.
+
+**Statut :** D14 reste close au niveau décisionnel. D6, D8 et toute autorisation de dépense restent non accordées.
+
 ### 12.2 Décisions et conditions ouvertes (état du 2026-10-30)
 
 Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
 
 1. **Autorisation du premier `plan` (D6)**, puis **autorisation écrite de tout `apply` (D8)**, non accordées ; ordre de création
    dans l'environnement de test (interface puis premier `apply`, ou `apply` d'abord) : conditionnel (D7), au vu
-   du `plan` et des deux points non établis du §11.9.4.
+   du `plan` et des deux points non établis du §11.9.4. Positions du propriétaire (30 octobre 2026, non ratifiées
+   comme décisions formelles, §12.1.1) : **D2 / D6**, séparer l'autorisation du premier `plan` de celle de créer le
+   projet Railway et d'engager des dépenses, aucune autorisation implicite, cette séparation n'en accorde aucune ;
+   **D7**, la décision sur l'ordre de création reste ouverte jusqu'à résolution du point R1.0.9 / §11.9.4 (point 12).
+   **Ouvert.**
 2. **Validation de PostgreSQL 17 hors IaC sur Railway, en attente (D14 close au niveau décisionnel, §12.1.1)** : avant
    toute création, confirmer l'empreinte candidate, `linux/amd64` (correspondance au registre établie le 2026-10-30,
-   §11.9.5, preuve candidate), la prise en charge de la référence par empreinte dans Railway et l'affichage de
+   §11.9.5, preuve candidate ; correspondance de l'index et du manifeste `linux/amd64` ratifiée le 2026-10-30,
+   §12.1.1, cette condition restant inchangée, ni levée ni réduite ; seule `linux/amd64` retenue, `arm64` exclue du
+   périmètre approuvé), la prise en charge de la référence par empreinte dans Railway et l'affichage de
    l'empreinte exécutée (R1.7, provenance) ; points NON VÉRIFIÉ du §11.9.5 ; risque de support **accepté sous réserve**, sans valeur de garantie
    de support ; passe d'adaptation de l'image à PostgreSQL 18 (point 4 de K8) : non préparée, pas d'anticipation
    (D14, point 5) ; version réelle du serveur **à constater** (R1.7).
@@ -1214,6 +1249,12 @@ Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RA
 10. **Exposition pendant la réception** (aucune adresse et réception par `railway ssh` seulement, ou adresse
     Railway temporaire) ; **domaine**.
 11. **Pré-déploiement (K12)** : forme d'appel à vérifier en R1.5 ; valeur du délai non fixée.
+12. **R1.0.9 / §11.9.4** : position du propriétaire (30 octobre 2026, non ratifiée comme décision formelle, §12.1.1) :
+    ne pas modifier les exigences avant d'avoir établi le comportement de `preserve()` lors de la création initiale
+    du service. **Ouvert.**
+13. **Secrets de `staging`** : propres à `staging`, distincts de ceux de production, sans génération ni saisie
+    autorisée (ratifié le 30 octobre 2026, §12.1.1) ; D12 inchangé (point 7). **Non décidé** : le sort du coffre et de
+    la récupération vérifiée pour une clé `VIR_DATA_ENCRYPTION_KEY` de `staging`.
 
 ### 12.3 Consignations antérieures (2026-10-28), pour mémoire
 
