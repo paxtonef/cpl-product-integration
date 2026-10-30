@@ -718,7 +718,7 @@ destructifs **sans confirmation** (`/cli/config`).
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | littérale `"15"` | « user-provided configuration variable » (page `/deployments/deployment-teardown`) ; aucun champ IaC documenté pour le délai d'arrêt | PRÉPARÉ ; effet NON VÉRIFIÉ |
 | `DATABASE_URL` | `preserve()` ; valeur composée saisie dans l'interface | une chaîne qui assemble des références (`postgresql+psycopg2://${{Postgres.PGUSER}}:…`) n'est pas documentée en IaC : le SDK la compile en littérale, sans dire si Railway l'interprète ; `db.env.DATABASE_URL` donnerait `postgresql://` nu, inutilisable (§5) | PRÉPARÉ ; NON VÉRIFIÉ |
 | `PI_PUBLIC_ORIGIN` | `preserve()` | dépend de l'adresse attribuée par Railway | PRÉPARÉ |
-| `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` | `preserve()` ; valeurs saisies et scellées dans l'interface | aucun moyen documenté de créer ou sceller un secret depuis le fichier ; D12 : secrets de production différés, générés sur le poste du propriétaire au moment de la préparation de production ; `VIR_DATA_ENCRYPTION_KEY` conservée dans un coffre indépendant de Railway, avec une procédure de récupération vérifiée ; D7 : saisis dans Railway seulement au moment nécessaire, avant un `apply` qui les exige | PRÉPARÉ |
+| `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` | `preserve()` ; valeurs saisies et scellées dans l'interface | aucun moyen documenté de créer ou sceller un secret depuis le fichier ; D12 : secrets de production différés, générés sur le poste du propriétaire au moment de la préparation de production ; `VIR_DATA_ENCRYPTION_KEY` conservée dans un coffre indépendant de Railway, avec une procédure de récupération vérifiée ; D7 : saisis dans Railway seulement au moment nécessaire, avant un `apply` qui les exige ; en `staging` : secrets distincts de ceux de production, coffre indépendant de Railway et récupération vérifiée de `VIR_DATA_ENCRYPTION_KEY` s'appliquent aussi, **rien n'est généré ni saisi** (décision du propriétaire du 2026-10-30, 11:49, §12.1.1) | PRÉPARÉ |
 | Fournisseur VIR (`VIR_REGCHECK_*`, `VIR_VINCARIO_*`), `PI_CONSERVATION_*`, `SAUVEGARDE_EXTERNE_SCRIPT`, `PGDR_V1_MANIFEST`, `CPL_MAINTENANCE` | **non déclarées** | sans valeur inscrite (fournisseur VIR suspendu, D10 ; durées `PI_CONSERVATION_*` décidées mais non inscrites, D9) ; une variable du fournisseur VIR créée vide empêche VIR de démarrer (§11.8) | — |
 | Variables de l'image (Dockerfile), `PORT` | non déclarées | fixées par l'image ; `PORT` injecté par Railway | — |
 
@@ -741,6 +741,8 @@ reste inchangé.
 2. Ce que fait `preserve()` sur une variable qui **n'existe pas encore** (création vide, erreur ou absence).
    Les six variables `preserve()` doivent donc exister, avec leur valeur, avant le premier `apply`, ou le
    `plan` doit montrer explicitement leur sort.
+
+Protocole d'essai de ces points, documentaire, **rien n'est exécuté, aucune autorisation** : `docs/PROTOCOLE_ESSAI_PRESERVE.md`.
 
 Interdits : `railway config pull --include-variables` (« writes non-sealed values, including secrets that were
 never sealed, into `.railway/railway.ts` ») ; tout identifiant de registre dans le fichier (le type
@@ -858,7 +860,7 @@ EXÉCUTÉE.**
 |---|---|
 | **DÉCIDÉ** | méthode hors IaC ; version majeure 17 ; image `postgres-ssl` figée par empreinte ; réseau privé |
 | **PRÉPARÉ** | procédure de configuration explicite ci-dessous, à adapter à l'image référencée par empreinte |
-| **NON VÉRIFIÉ** | fonctionnement réel sur Railway ; acceptation par l'interface Railway d'une image référencée par empreinte (`image@sha256:…`) ; affichage par Railway de l'empreinte de l'image exécutée ; variables `PG*` créées à la main ; `PGDATA` ; montage et valeurs par défaut du volume ; compatibilité du partial avec une ressource créée à la main ; confirmation de l'empreinte (correspondance au registre établie et ratifiée, ci-dessous) |
+| **NON VÉRIFIÉ** | fonctionnement réel sur Railway ; acceptation par l'interface Railway d'une image référencée par empreinte (`image@sha256:…`) ; affichage par Railway de l'empreinte de l'image exécutée ; variables `PG*` créées à la main ; `PGDATA` ; montage et valeurs par défaut du volume ; compatibilité du partial avec une ressource créée à la main ; confirmation de la référence candidate au déploiement (correspondance RATIFIÉE, ci-dessous) |
 | **ACCEPTÉ SOUS RÉSERVE** | risque de support Railway : le service PostgreSQL 17 configuré hors du gabarit standard peut ne pas bénéficier du même support ; limitation documentée ici et au §12, sans valeur de garantie de support |
 | **NON AUTORISÉ** | création de ressources, exécution sur Railway |
 
@@ -867,24 +869,33 @@ celle de `/databases/build-a-database-service` (image saisie dans « Source Imag
 l'image de Railway en 17.
 
 Référence de l'image : `ghcr.io/railwayapp-templates/postgres-ssl`, **figée par empreinte SHA-256** ; l'étiquette
-flottante `:17` **n'est plus la référence**. Empreinte **candidate** :
+flottante `:17` **n'est plus la référence**. **Référence candidate au déploiement** :
 `sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e` (index de l'étiquette `:17`, relevée le
 2026-10-30). C'est une référence candidate, non une preuve définitive de l'image qui sera exécutée.
 
-Conditions avant toute création, à confirmer et non confirmées à ce jour : l'empreinte exacte ; l'architecture
-`linux/amd64` ; la prise en charge effective de la référence par empreinte dans Railway ; l'affichage par Railway de
-l'empreinte de l'image exécutée (**NON VÉRIFIÉ** ; sans lui, le contrôle de provenance de R1.7 échouerait
-systématiquement, STOP non levé pour cette raison). Une condition non confirmée : pas de création, retour au
-propriétaire.
+Distinction (décisions du propriétaire du 2026-10-30, 11:49, §12.1.1) :
+- **correspondance index → manifeste `linux/amd64` → PostgreSQL 17 : RATIFIÉE**, confirmée au registre le 2026-10-30 ;
+- **référence candidate au déploiement** : reste candidate jusqu'à confirmation avant création.
 
-**Correspondance des empreintes au registre (2026-10-30, 10:13 à 10:15 UTC) : preuve technique candidate à la
-réception.** Lecture anonyme de l'API publique de `ghcr.io` (jeton de lecture anonyme ; index, manifeste, blob de
+Conditions avant toute création :
+- *confirmé au registre* (2026-10-30) : index, manifeste `linux/amd64`, configuration PostgreSQL 17 ;
+- *restant avant création* : prise en charge de la référence par empreinte dans Railway ; affichage par Railway de
+  l'empreinte de l'image exécutée (**NON VÉRIFIÉ** ; sans lui, le contrôle de provenance de R1.7 échouerait
+  systématiquement, STOP non levé pour cette raison) ; **vérification publique GHCR immédiatement avant toute création,
+  sous réserve d'une nouvelle autorisation de lecture à ce moment-là (non accordée)** ; conservation par le registre
+  d'un index qui n'est plus étiqueté (**NON VÉRIFIÉE**).
+
+Une condition restante non remplie : pas de création, retour au propriétaire. Cette présentation ne lève ni ne réduit
+la condition consignée au §12.1.1 ; le STOP de provenance de R1.7 est inchangé.
+
+**Correspondance des empreintes au registre (2026-10-30, 10:13 à 10:15 UTC) : correspondance RATIFIÉE (§12.1.1).**
+Lecture anonyme de l'API publique de `ghcr.io` (jeton de lecture anonyme ; index, manifeste, blob de
 configuration ; aucune couche, aucun client de conteneurs), autorisée pour cette passe par le propriétaire ; chaque
 empreinte recalculée en SHA-256 sur les octets reçus est égale à la valeur demandée.
 
 | Maillon | Valeur | Statut |
 |---|---|---|
-| Index OCI multiarchitecture (`application/vnd.oci.image.index.v1+json`), candidat ; `:17` et `:17.11` y pointaient à la lecture | `sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e` | CONFIRMÉ (registre) ; RATIFIÉE par le propriétaire (30 octobre 2026) |
+| Index OCI multiarchitecture (`application/vnd.oci.image.index.v1+json`), référence candidate au déploiement ; `:17` et `:17.11` y pointaient à la lecture | `sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e` | CONFIRMÉ (registre) ; RATIFIÉE par le propriétaire (30 octobre 2026) |
 | Manifeste `linux/amd64` référencé par cet index (seule entrée de cette plateforme) | `sha256:577cdc1eaefeaed71abe813ed915c153402175f6d465987cba309c44a4ba6d46` | CONFIRMÉ (registre) ; RATIFIÉE par le propriétaire (30 octobre 2026) |
 | Blob de configuration de ce manifeste | `sha256:5c27255094a1812556a2f75e47c452644df49a02ce555adb2a3de994467b6577` | CONFIRMÉ (registre) |
 | Image PostgreSQL de majeure 17 **déclarée** : `PG_MAJOR=17`, `PG_VERSION=17.11-1.pgdg13+2`, `amd64`/`linux`, créée le 2026-10-23T22:32:35Z, chemin binaire `/usr/lib/postgresql/17/bin` | configuration ci-dessus | CONFIRMÉ (métadonnées) ; image non exécutée |
@@ -893,10 +904,9 @@ empreinte recalculée en SHA-256 sur les octets reçus est égale à la valeur d
 Index approuvé → manifeste `linux/amd64` → image PostgreSQL 17 : **correspondance établie au registre**. Correspondance
 de l'index et du manifeste `linux/amd64` : **RATIFIÉE par le propriétaire (30 octobre 2026)**, §12.1.1. Pour le contrôle de provenance de R1.7, seules ces deux
 empreintes (index, ou manifeste `linux/amd64`) sont reliées à la référence ; seule `linux/amd64` est retenue, l'autre
-manifeste de l'index (`arm64`) est **exclu du périmètre approuvé**. L'empreinte de référence reste **candidate**,
-inchangée. **Reste à remplir, inchangée par cette ratification, ni levée ni réduite :** la condition avant toute
-création (confirmer l'empreinte, `linux/amd64`, prise en charge de la référence par empreinte dans Railway, affichage
-par Railway de l'empreinte exécutée). Cette ratification n'autorise aucune création de ressource Railway, aucun
+manifeste de l'index (`arm64`) est **exclu du périmètre approuvé**. La référence de déploiement reste **candidate**
+jusqu'à confirmation avant création. **Reste à remplir, inchangée par cette ratification, ni levée ni réduite :** la
+condition avant toute création (*restant avant création*, ci-dessus). Cette ratification n'autorise aucune création de ressource Railway, aucun
 `plan`, aucun `apply` ni aucune dépense. Un serveur de registre résout `nom@sha256:…` (constaté) ; cela ne démontre **rien** de
 l'interface Railway : prise en charge de cette référence **NON VÉRIFIÉE**. La version réellement exécutée reste à
 constater (R1.7, K8).
@@ -945,7 +955,7 @@ validés ne sont pas remis en cause.
 
 #### 11.9.6 `plan` et `apply` futurs (NON EXÉCUTÉS)
 
-Préalables : autorisation distincte du propriétaire ; projet et environnement existants ; CLI Railway 5.42.1
+Préalables : chaîne des autorisations ci-après ; projet et environnement existants ; CLI Railway 5.42.1
 au moins (minimum exigé par le SDK 3.16.0) et `railway login`, `railway link`, sur le poste de l'exploitant ;
 SDK `railway` installé à la racine du dépôt, ce que la CLI exige (« Install the SDK from the repository root »,
 page `/cli/config`, relue le 2026-10-29). Décision D4 du propriétaire (2026-10-28, 22:20) : ajout fait le
@@ -962,8 +972,13 @@ environnement Railway **de test** ; **aucun déploiement en production à ce sta
 existant ; **non créée**. L'environnement de test dépend de décisions encore ouvertes (forfait et plafond de
 coût, registre privé : D2, D11) ; premier `plan` : autorisation distincte, **non donnée** (D6) ; tout `apply`,
 y compris dans l'environnement de test, reste soumis à R1.0 et à un accord écrit, daté, associé à un commit, un
-environnement et un `plan` déterminés, **non donné** (D8) ; ordre de création conditionnel à la lecture du `plan`
-(D7, sémantique de `preserve()`).
+environnement et un `plan` déterminés, **non donné** (D8) ; ordre de création (D7) :
+ouvert jusqu'à résolution de R1.0.9 / §11.9.4, c'est-à-dire après vérification de la sémantique de `preserve()` et du comportement du `plan`.
+
+**Ordre des autorisations (décision du propriétaire du 2026-10-30, 11:49, §12.1.1) :** autorisation de création de la
+cible → création de la cible → autorisation D6 → premier `plan`. Chaque autorisation est indépendante ; **aucune n'est
+accordée aujourd'hui**. Cet ordre concerne les autorisations et le premier `plan` : il ne préjuge pas de l'ordre de
+création de PostgreSQL et du service applicatif, qui relève toujours de D7.
 
 **PostgreSQL et premier `plan` (D7, D14) :** que PostgreSQL soit créé avant ou après le premier `plan` n'est **pas
 décidé**. Si le service PostgreSQL existe au moment du premier `plan`, la grille R1.0 (R1.0.13) exige **aucune
@@ -984,7 +999,10 @@ explicitement leur sort ; R1.0.9 n'exige que leur présence. Or le fichier crée
 `apply` s'il n'existe pas encore (R1.0.5), alors qu'une variable ne peut être posée que sur un service existant
 (DÉDUIT) : à lettre constante, R1.0.9 implique un service `cpl-produit` créé dans l'interface avant le premier
 `apply`. Effet de ce premier `apply` sur un service créé à la main : **NON VÉRIFIÉ**. Écart soumis au propriétaire,
-R1.0.9 inchangé.
+R1.0.9 inchangé. Position du propriétaire (30 octobre 2026, non ratifiée comme décision formelle, §12.1.1, §12.2,
+point 12) : ne pas modifier les exigences avant d'avoir établi le comportement de `preserve()` lors de la création
+initiale du service ; point **ouvert**. Protocole d'essai, documentaire, **rien n'est exécuté, aucune autorisation** :
+`docs/PROTOCOLE_ESSAI_PRESERVE.md`.
 
 **Procédure du premier `plan` (D5) — à lire et exécuter par le propriétaire, sur son poste, après autorisation
 D6 ; NON EXÉCUTÉE.** Claude Code ne lance aucune de ces commandes et ne reçoit aucun identifiant Railway
@@ -996,9 +1014,10 @@ l'assistant avant de poursuivre.
 Préalables :
 0. Mode de création de PostgreSQL 17 (D14 du 2026-10-30, point 4, §12.1.1) : choix ratifié, configuration explicite
    hors IaC ; seul le blocage décisionnel lié à ce choix est levé, les préalables suivants restent à remplir.
-1. D6 donnée par écrit (datée, visant ce commit et cet environnement).
-2. Cible créée par le propriétaire : projet neuf `cpl-produit-test`, environnement `staging` (D3), sans
-   rattachement à un projet existant.
+1. Autorisation de création de la cible donnée, puis cible créée par le propriétaire : projet neuf
+   `cpl-produit-test`, environnement `staging` (D3), sans rattachement à un projet existant.
+2. D6 donnée par écrit (datée, visant ce commit et cet environnement), après la création de la cible (décision du
+   2026-10-30, 11:49, §12.1.1).
 3. CLI Railway installée, **5.42.1 au moins** (`railway --version`). Ce minimum est exigé par le SDK 3.16.0
    (message du SDK : « requires Railway CLI 5.42.1 or newer ») ; la documentation relue ne donne pas de version
    et renvoie à `/cli#installing-the-cli`.
@@ -1118,7 +1137,7 @@ Mise en œuvre dans ce dépôt (2026-10-29) :
 - **Incident Docker (D13)** : non clos ; faits au rapport `RAILWAY_INFRA_K1_K12.md` (G.3) ; aucune transmission
   ni signalement ; mécanisme de signalement à examiner par le propriétaire avant toute transmission.
 - **Ordre (D7) et autorisations (D6, D8)** : D6 (premier `plan`) et D8 (tout `apply`) **non données** ; R1.0.11
-  inchangé ; D7 conditionnel à la lecture du `plan` (sémantique de `preserve()`, §11.9.4).
+  inchangé ; ordre de création (D7) : ouvert jusqu'à résolution de R1.0.9 / §11.9.4, c'est-à-dire après vérification de la sémantique de `preserve()` et du comportement du `plan`.
 - **Version PostgreSQL (D14, K8)** : contrôle à la réception (R1.7, relevé automatique) ; ne pas supposer que le
   SDK impose 17 ; déclaration de PostgreSQL : voir la décision D14 du 2026-10-30 (§12.1.1).
 
@@ -1213,23 +1232,45 @@ Les deux contrôles de R1.7 sont indépendants : la conformité des versions maj
 
 **Statut :** D14 reste close au niveau décisionnel. D6, D8 et toute autorisation de dépense restent non accordées.
 
+#### Décisions du propriétaire du 2026-10-30, 11:49
+
+Texte du propriétaire, repris tel quel.
+
+| Point | Décision |
+|---|---|
+| 1–2. Empreintes | Distinguer la correspondance ratifiée de la référence candidate au déploiement. Conserver une vérification publique GHCR immédiatement avant toute création, sous réserve d'une nouvelle autorisation de lecture à ce moment-là. |
+| 4. Ordre des autorisations | Consigner explicitement : autorisation de création de la cible → création de la cible → autorisation D6 → premier plan. Chaque autorisation reste indépendante. Aucune n'est accordée aujourd'hui. |
+| 6. `preserve()` | Préparer un protocole d'essai minimal, documentaire uniquement, avec préconditions, opérations envisagées, risques, coûts possibles, résultats attendus et conditions STOP. Ne rien exécuter. |
+| 7. Secrets de `staging` | Maintenir le coffre indépendant de Railway et une procédure de récupération vérifiée pour `VIR_DATA_ENCRYPTION_KEY`, y compris en `staging`. Les secrets restent distincts de la production. Aucune génération ni saisie autorisée. |
+| Groupe B | Harmonisation documentaire des points 3, 5 et 7 autorisée, sans modifier les exigences de R1.0.9 ni les décisions déjà ratifiées. |
+
+**Réserve du propriétaire :** l'ordre du point 4 concerne les autorisations et le premier plan. Il ne préjuge pas de l'ordre de création de PostgreSQL et du service applicatif, qui relève toujours de D7.
+
+**Statut :** D14 reste close au niveau décisionnel. D7 reste ouverte. Aucune création Railway, aucun `plan`, aucun `apply` et aucune dépense ne sont autorisés.
+
 ### 12.2 Décisions et conditions ouvertes (état du 2026-10-30)
 
 Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
 
-1. **Autorisation du premier `plan` (D6)**, puis **autorisation écrite de tout `apply` (D8)**, non accordées ; ordre de création
-   dans l'environnement de test (interface puis premier `apply`, ou `apply` d'abord) : conditionnel (D7), au vu
-   du `plan` et des deux points non établis du §11.9.4. Positions du propriétaire (30 octobre 2026, non ratifiées
+1. **Chaîne des autorisations (décision du 2026-10-30, 11:49, §12.1.1)** : autorisation de création de la cible →
+   création de la cible → autorisation D6 → premier `plan` ; chaque autorisation indépendante, **aucune accordée
+   aujourd'hui** ; cet ordre ne préjuge pas de l'ordre de création de PostgreSQL et du service applicatif (D7).
+   **Autorisation écrite de tout `apply` (D8)** : non accordée. Ordre de création dans l'environnement de test
+   (interface puis premier `apply`, ou `apply` d'abord ; D7) : ouvert jusqu'à résolution de R1.0.9 / §11.9.4, c'est-à-dire après vérification de la sémantique de `preserve()` et du comportement du `plan` (§11.9.4, deux points non établis ; `docs/PROTOCOLE_ESSAI_PRESERVE.md`).
+   Positions du propriétaire (30 octobre 2026, non ratifiées
    comme décisions formelles, §12.1.1) : **D2 / D6**, séparer l'autorisation du premier `plan` de celle de créer le
    projet Railway et d'engager des dépenses, aucune autorisation implicite, cette séparation n'en accorde aucune ;
    **D7**, la décision sur l'ordre de création reste ouverte jusqu'à résolution du point R1.0.9 / §11.9.4 (point 12).
    **Ouvert.**
-2. **Validation de PostgreSQL 17 hors IaC sur Railway, en attente (D14 close au niveau décisionnel, §12.1.1)** : avant
-   toute création, confirmer l'empreinte candidate, `linux/amd64` (correspondance au registre établie le 2026-10-30,
-   §11.9.5, preuve candidate ; correspondance de l'index et du manifeste `linux/amd64` ratifiée le 2026-10-30,
-   §12.1.1, cette condition restant inchangée, ni levée ni réduite ; seule `linux/amd64` retenue, `arm64` exclue du
-   périmètre approuvé), la prise en charge de la référence par empreinte dans Railway et l'affichage de
-   l'empreinte exécutée (R1.7, provenance) ; points NON VÉRIFIÉ du §11.9.5 ; risque de support **accepté sous réserve**, sans valeur de garantie
+2. **Validation de PostgreSQL 17 hors IaC sur Railway, en attente (D14 close au niveau décisionnel, §12.1.1)** :
+   **correspondance index → manifeste `linux/amd64` → PostgreSQL 17 : RATIFIÉE**, confirmée au registre le 2026-10-30
+   (§11.9.5, §12.1.1 ; seule `linux/amd64` retenue, `arm64` exclue du périmètre approuvé) ; **référence candidate au
+   déploiement** : reste candidate jusqu'à confirmation avant création. *Confirmé au registre* : index, manifeste
+   `linux/amd64`, configuration PostgreSQL 17. *Restant avant création* (condition ni levée ni réduite) : prise en
+   charge de la référence par empreinte dans Railway ; affichage de l'empreinte exécutée (R1.7, provenance) ;
+   vérification publique GHCR immédiatement avant toute création, sous réserve d'une nouvelle autorisation de lecture
+   à ce moment-là (non accordée) ; conservation par le registre d'un index qui n'est plus étiqueté (NON VÉRIFIÉE).
+   Points NON VÉRIFIÉ du §11.9.5 ; risque de support **accepté sous réserve**, sans valeur de garantie
    de support ; passe d'adaptation de l'image à PostgreSQL 18 (point 4 de K8) : non préparée, pas d'anticipation
    (D14, point 5) ; version réelle du serveur **à constater** (R1.7).
 3. **Forfait (D2)** : souscription et plafond à confirmer selon le tarif et les ressources ; **registre privé
@@ -1251,10 +1292,11 @@ Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RA
 11. **Pré-déploiement (K12)** : forme d'appel à vérifier en R1.5 ; valeur du délai non fixée.
 12. **R1.0.9 / §11.9.4** : position du propriétaire (30 octobre 2026, non ratifiée comme décision formelle, §12.1.1) :
     ne pas modifier les exigences avant d'avoir établi le comportement de `preserve()` lors de la création initiale
-    du service. **Ouvert.**
+    du service. **Ouvert.** Protocole d'essai, documentaire, rien n'est exécuté : `docs/PROTOCOLE_ESSAI_PRESERVE.md`.
 13. **Secrets de `staging`** : propres à `staging`, distincts de ceux de production, sans génération ni saisie
-    autorisée (ratifié le 30 octobre 2026, §12.1.1) ; D12 inchangé (point 7). **Non décidé** : le sort du coffre et de
-    la récupération vérifiée pour une clé `VIR_DATA_ENCRYPTION_KEY` de `staging`.
+    autorisée (ratifié le 30 octobre 2026, §12.1.1) ; coffre indépendant de Railway et procédure de récupération
+    vérifiée de `VIR_DATA_ENCRYPTION_KEY` maintenus, y compris en `staging` (décision du 2026-10-30, 11:49, §12.1.1) ;
+    D12 inchangé (point 7).
 
 ### 12.3 Consignations antérieures (2026-10-28), pour mémoire
 
