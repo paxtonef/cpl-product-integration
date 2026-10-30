@@ -51,7 +51,7 @@ Le choix appartient au propriétaire. Les opérations numérotées sont au §4.
 |---|---|---|
 | Fichier | `.railway/railway.ts` réel, inchangé, au commit relevé | fichier minimal, hors du dépôt, déclarant un service de test, une variable en `preserve()`, un partial nommé, et un nom de projet fixé |
 | Prouve | comportement du **fichier réel** sur la **cible réelle** pour (a) et (c) ; (b) et (d) seulement avec les préparations du §4.2 | les mêmes mécanismes, y compris (b), (d) et (e), sans toucher à la cible |
-| Ne prouve pas | (e) : sous la CLI, le fichier réel prend le nom du projet lié (`ctx.projectName`) ; pas de différence possible sans autre fichier (DÉDUIT). (d) pour un vrai PostgreSQL, sauf à le créer (conditions du §11.9.5) | **le fichier réel** ; rien sur `cpl-produit`, son volume ni ses six variables ; transposition à la cible à justifier point par point ; (d) pour un PostgreSQL 17 hors IaC, sauf à en créer un |
+| Ne prouve pas | (e) : sous la CLI 5.42.1, le contexte est vide, le repli `cpl-produit-test` est utilisé, le nom n'entre pas dans le diff ; une autre version peut remplir le contexte ; pas de différence possible sans autre fichier (DÉDUIT). (d) pour un vrai PostgreSQL, sauf à le créer (conditions du §11.9.5) | **le fichier réel** ; rien sur `cpl-produit`, son volume ni ses six variables ; transposition à la cible à justifier point par point ; (d) pour un PostgreSQL 17 hors IaC, sauf à en créer un |
 | Traces laissées | la cible elle-même est créée, ce qui est prévu ; un service `cpl-produit` créé à la main pour (b) resterait sur la cible, à retirer ou à assumer (effet d'un premier `apply` sur un service créé à la main : NON VÉRIFIÉ, §11.9.6) | un projet à supprimer ensuite ; la cible D3 reste vierge |
 | Effet sur D7 | créer `cpl-produit` à la main réalise, pour l'essai, l'un des ordres encore ouverts : ne vaut pas décision, mais à examiner avant autorisation | aucun effet sur la cible |
 | Autorisations requises | autorisation de création de la cible, puis D6 (chaîne du §3), plus une autorisation pour chaque préparation du §4.2 ; lecture GHCR si un PostgreSQL 17 est créé | autorisation distincte de créer le projet jetable, et autorisation de `plan` sur ce projet : la chaîne décidée vise la cible ; sa transposition à un projet jetable **n'est pas décidée** |
@@ -148,7 +148,7 @@ Niveaux estimés par l'assistant (DÉDUIT).
 | `apply` lancé par erreur, ou confondu avec `plan` | élevé | commandes copiées telles quelles ; `apply` interdit ; arrêt au moindre doute |
 | Secret réel saisi pour « faire passer » l'essai | élevé | valeurs factices seulement ; STOP si le `plan` paraît en exiger une |
 | Valeur affichée dans une sortie | élevé | options du §4.1 interdites ; relecture avant de coller ; STOP |
-| Fichier de lien ajouté à Git (`.railway/` non ignoré) | moyen | ajout par chemin uniquement ; E4 ; aucun commit pendant l'essai |
+| Fichier de lien ajouté à Git (`.railway/` non ignoré) : sous la CLI 5.42.1, le lien est écrit hors dépôt (`~/.railway/config.json`) ; le risque ne subsiste que pour une autre version | moyen | ajout par chemin uniquement ; E4 ; aucun commit pendant l'essai |
 | Mauvais projet ou environnement lié | moyen | relire le nom affiché par le `plan` (R1.0.2) avant toute lecture du reste |
 | Cible modifiée pour l'essai (P1), ce qui fausse un futur premier `plan` | moyen | préparations autorisées une à une ; état consigné au procès-verbal ; retrait autorisé à part |
 | Conclusion tirée d'une absence de ligne | moyen | limite du §1 ; résultat consigné comme « non affiché » |
@@ -204,7 +204,7 @@ création.
 | (d) | Hd2 : ligne d'information, sans changement | à examiner au regard de R1.0.13 (« aucune ligne ») : STOP et retour au propriétaire |
 | (d) | Hd3 : ligne de modification, suppression ou adoption | STOP ; R1.0.13 et §11.9.5 à réexaminer par le propriétaire |
 | (e) | He1 : aucune ligne | suggère que le nom est ignoré, sans le prouver ; §11.9.2 reste prudent |
-| (e) | He2 : renommage proposé | STOP ; effet établi pour un fichier minimal ; le repli de `.railway/railway.ts` reste sans effet sous la CLI (DÉDUIT) |
+| (e) | He2 : renommage proposé | STOP ; effet établi pour un fichier minimal ; non attendu sous la CLI 5.42.1 : le contexte est vide, le repli `cpl-produit-test` est utilisé, le nom n'entre pas dans le diff (DÉDUIT) ; une autre version peut remplir le contexte |
 | (e) | He3 : erreur | à consigner ; aucune conséquence sur le fichier réel sans revue |
 
 ## 8. Conditions STOP
@@ -223,7 +223,11 @@ Arrêt immédiat, aucune autre commande, retour à l'assistant, dans chacun de c
    essai), ou aide de la CLI différente des formes indiquées ;
 10. toute demande de confirmation, ou toute proposition d'`apply`, de `pull` ou de `migrate` ;
 11. tout fichier nouveau sous `.railway/` (aucun n'est attendu : la CLI 5.42.1 écrit le lien dans `~/.railway/config.json`,
-    hors du dépôt), ou toute modification de `.railway/railway.ts`.
+    hors du dépôt), ou toute modification de `.railway/railway.ts` ;
+12. aux `plan` n° 2, 3 et 4 de la séquence (`docs/GUIDE_RAILWAY.md` §11.9.7 ; décisions du propriétaire du 2026-10-30,
+    18:31, §12.1.1) : toute ligne `deploy` inattendue ou toute ligne non autorisée, même classée `safe` ou de valeur
+    documentée : STOP et retour au propriétaire, sans déclaration automatique par commit ; si les seules lignes sont les
+    deux `variable.set` des littérales : STOP, sans `apply`. Le `plan` n° 1 garde le traitement de R1.0.8.
 
 Un STOP n'est pas levé par l'assistant ni par l'exécutant : le propriétaire décide de la suite.
 

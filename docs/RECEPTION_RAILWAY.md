@@ -68,8 +68,14 @@ Un seul point en ÉCHEC : **aucun `apply`**.
 | R1.0.10 | Aucune valeur exposée | aucune sortie de `--show-values` ou `--decrypt-variables` jointe ; aucun secret dans le procès-verbal |
 | R1.0.11 | Autorisation | **autorisation explicite et écrite du propriétaire**, datée, visant ce `plan` (commit et environnement) ; un `plan` revu ne vaut pas autorisation |
 | R1.0.12 | Mode d'application | `railway config apply` interactif ; les changements confirmés sont identiques au `plan` relu (sinon refus, retour en R1.0.4) ; ni `--yes`, ni `--json`, ni `--confirm-destructive` ; aucune CI |
-| R1.0.13 | Service PostgreSQL, s'il existe au moment du `plan`, y compris du premier (hors IaC, non possédé, D14 ; création avant ou après le premier `plan` non décidée, D7) | **aucune ligne** (modification, suppression, adoption) concernant ce service, sinon **STOP** ; que le `plan` puisse ou non afficher une ressource non possédée : **NON VÉRIFIÉ** ; compatibilité du partial non démontrée (`docs/GUIDE_RAILWAY.md` §11.9.5, §11.9.6) |
+| R1.0.13 | Service PostgreSQL, s'il existe au moment du `plan`, y compris du premier (hors IaC, non possédé, D14 ; décision A du 2026-10-30 : service `cpl-produit` créé vide à la main, premier `apply` sous F1, PostgreSQL après ce premier `apply`) | **aucune ligne** (modification, suppression, adoption) concernant ce service, sinon **STOP** ; que le `plan` puisse ou non afficher une ressource non possédée : **NON VÉRIFIÉ** ; compatibilité du partial non démontrée (`docs/GUIDE_RAILWAY.md` §11.9.5, §11.9.6) |
 | R1.0.14 | Régime établi (après le premier déploiement, R1.7 réussi) | `plan` sans changement voulu : **aucune ligne**, aucune création, modification ni suppression ; code 0 si `--detailed-exit-code` existe à la version utilisée. Toute ligne est lue. **Toute ligne non autorisée, même classée `safe`, entraîne STOP.** **Si les seules lignes restantes sont les deux `variable.set` des littérales : STOP et retour au propriétaire, sans `apply`.** Déclarer une valeur documentée par commit ne se fait qu'après ce retour, sur décision du propriétaire. Le `plan` sans changement reste un critère de réception **non démontré** : objectif contrôlé, non résultat acquis (`docs/GUIDE_RAILWAY.md` §11.9.7). Ce contrôle ne prouve pas la présence des variables `preserve()` |
+
+**`plan` n° 2, 3 et 4, application de la règle de R1.0.14 (décisions du propriétaire du 2026-10-30, 18:31,
+`docs/GUIDE_RAILWAY.md` §11.9.7, §12.1.1) :** toute ligne `deploy` inattendue ou toute ligne non autorisée, même classée
+`safe` ou de valeur documentée, entraîne **STOP** et retour au propriétaire, sans déclaration automatique par commit. Si
+les seules lignes sont les deux `variable.set` des littérales : **STOP, sans `apply`**. Le `plan` n° 1 garde le traitement
+de R1.0.8.
 
 Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant tout déploiement.
 

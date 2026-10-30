@@ -42,10 +42,8 @@ export default defineRailway((ctx) => {
     },
   });
 
-  // Nom du projet : `project()` l'exige (type `string`) ; sous la CLI, `ctx.projectName` donne le projet lié
-  // (référence). Le repli, utilisé seulement hors CLI, est la cible cadrée D3 (projet neuf `cpl-produit-test`,
-  // décision du propriétaire du 2026-10-28) au lieu de `cpl-produit` : un nom différent du projet lié ne doit
-  // pas faire proposer de renommage par un `plan` (effet d'un nom différent non documenté : NON VÉRIFIÉ).
+  // Nom du projet : `project()` l'exige (type `string`). Sous la CLI 5.42.1, le contexte est vide : le repli,
+  // cible cadrée D3, est utilisé, et le nom n'entre pas dans le diff. Une autre version peut remplir le contexte.
   return project(ctx.projectName ?? "cpl-produit-test", {
     resources: [cplProduit, donnees],
   });

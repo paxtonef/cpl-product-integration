@@ -692,9 +692,9 @@ Revérifié le 2026-10-29 avec le SDK installé depuis le verrou du dépôt : in
 `ctx.projectName` comme « The linked Railway project name ». Le fichier garde `ctx.projectName ?? …` : sous la
 CLI 5.42.1, le contexte est vide, le repli `cpl-produit-test` est utilisé, le nom n'entre pas dans le diff. Repli changé de `cpl-produit` en
 `cpl-produit-test` (cible D3). Évalué localement : sans `projectName`, graphe nommé `cpl-produit-test` ; avec un
-`projectName` fourni, graphe nommé d'après lui. Ce que la CLI fait d'un nom différent du projet lié (renommage
-ou non) : non documenté, moteur dans la CLI, **NON VÉRIFIÉ** ; tout renommage proposé par un `plan` : arrêt
-(§11.9.6).
+`projectName` fourni, graphe nommé d'après lui. Une autre version de la CLI peut remplir le contexte ; ce qu'elle
+ferait alors d'un nom différent du projet lié (renommage ou non) : non documenté, **NON VÉRIFIÉ**. Tout renommage
+proposé par un `plan` : arrêt (§11.9.6).
 
 #### 11.9.3 Conséquences d'une suppression dans le fichier
 
@@ -718,11 +718,12 @@ destructifs **sans confirmation** (`/cli/config`).
 | Variable | Déclaration | Fondement | Statut |
 |---|---|---|---|
 | `VIR_PROVIDER_MODE` | littérale `"real"` | K1 : variable du service, vérifiable en revue de Git | PRÉPARÉ |
-| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | littérale `"15"` | « user-provided configuration variable » (page `/deployments/deployment-teardown`) ; aucun champ IaC documenté pour le délai d'arrêt | PRÉPARÉ ; effet NON VÉRIFIÉ |
+| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | littérale `"15"` | « service variable » (page `/deployments/deployment-teardown`, constat vérifié le 2026-10-30 ; le titre proche, « User-provided configuration variables », est sur `/variables/reference`) ; aucun champ IaC documenté pour le délai d'arrêt | PRÉPARÉ ; effet NON VÉRIFIÉ |
 | `DATABASE_URL` | `preserve()` ; valeur composée saisie dans l'interface | une chaîne qui assemble des références (`postgresql+psycopg2://${{Postgres.PGUSER}}:…`) n'est pas documentée en IaC : le SDK la compile en littérale, sans dire si Railway l'interprète ; `db.env.DATABASE_URL` donnerait `postgresql://` nu, inutilisable (§5) | PRÉPARÉ ; NON VÉRIFIÉ |
 | `PI_PUBLIC_ORIGIN` | `preserve()` | dépend de l'adresse attribuée par Railway | PRÉPARÉ |
 | `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` | `preserve()` ; valeurs saisies et scellées dans l'interface | aucun moyen documenté de créer ou sceller un secret depuis le fichier ; D12 : secrets de production différés, générés sur le poste du propriétaire au moment de la préparation de production ; `VIR_DATA_ENCRYPTION_KEY` conservée dans un coffre indépendant de Railway, avec une procédure de récupération vérifiée ; D7 : saisis dans Railway seulement au moment nécessaire, avant un `apply` qui les exige ; en `staging` : secrets distincts de ceux de production, coffre indépendant de Railway et récupération vérifiée de `VIR_DATA_ENCRYPTION_KEY` s'appliquent aussi, **rien n'est généré ni saisi** (décision du propriétaire du 2026-10-30, 11:49, §12.1.1) | PRÉPARÉ |
-| Fournisseur VIR (`VIR_REGCHECK_*`, `VIR_VINCARIO_*`), `PI_CONSERVATION_*`, `SAUVEGARDE_EXTERNE_SCRIPT`, `PGDR_V1_MANIFEST`, `CPL_MAINTENANCE` | **non déclarées** | sans valeur inscrite (fournisseur VIR suspendu, D10 ; durées `PI_CONSERVATION_*` décidées mais non inscrites, D9) ; une variable du fournisseur VIR créée vide empêche VIR de démarrer (§11.8) | — |
+| Fournisseur VIR (`VIR_REGCHECK_*`, `VIR_VINCARIO_*`) | **non déclarées**, en F1 comme en F2 | sans valeur inscrite (fournisseur VIR suspendu, D10) ; une variable du fournisseur VIR créée vide empêche VIR de démarrer (§11.8) | — |
+| Huit variables d'exploitation : `PI_CONSERVATION_*` (cinq), `SAUVEGARDE_EXTERNE_SCRIPT`, `PGDR_V1_MANIFEST`, `CPL_MAINTENANCE` | **F1 : non déclarées.** F2 : `preserve()`, à committer après D11 (§11.9.7) | sans valeur inscrite (durées `PI_CONSERVATION_*` décidées mais non inscrites, D9) | F1 : état du fichier ; F2 NON COMMITTÉ |
 | Variables de l'image (Dockerfile), `PORT` | non déclarées | fixées par l'image ; `PORT` injecté par Railway | — |
 
 `preserve()` (référence) : « keep the value that is already set in Railway », « mainly used for imported
@@ -1053,7 +1054,8 @@ railway config plan                 # valeurs masquées par défaut
   `/cli/link` dit autre chose (« in a `.railway` directory in your project root ») : pour cette version, le code lu
   fait foi. Si `git status` montre tout de même un fichier nouveau sous `.railway/` : ne pas le commiter, ne pas en
   coller le contenu, signaler son nom seulement.
-- Aucun `RAILWAY_TOKEN` ni `RAILWAY_API_TOKEN` dans l'environnement (connexion par `railway login`, D5).
+- Aucun `RAILWAY_TOKEN`, `RAILWAY_API_TOKEN`, `RAILWAY_PROJECT_ID` ni `RAILWAY_ENVIRONMENT_ID` dans l'environnement
+  (connexion par `railway login`, D5 ; contrôle sans afficher de valeur : `docs/PROTOCOLE_ESSAI_PRESERVE.md` §3, point 9).
 - **Interdits** : `--show-values`, `--decrypt-variables` ; `apply` sous toutes ses formes (`railway config
   apply`, `apply --plan`, `migrate --apply`) ; `pull --include-variables` ; `init --force`.
 
@@ -1068,6 +1070,11 @@ Arrêt : **aucun `apply`** (D8). Toute ligne destructive, tout nom de projet mod
 supprimée, toute ligne concernant un service PostgreSQL existant : arrêt immédiat et retour à l'assistant.
 **STOP si le premier `plan` révèle un changement de source inattendu** (décision A), y compris une ligne `source.type`
 sur le service vide (CLI 5.42.1 : `source: {}` renvoyé par Railway se lirait `github`, §11.9.7).
+
+**`plan` n° 2, 3 et 4 (décisions du propriétaire du 2026-10-30, 18:31, §12.1.1) :** toute ligne `deploy` inattendue ou
+toute ligne non autorisée, même classée `safe` ou de valeur documentée, entraîne **STOP** et retour au propriétaire,
+sans déclaration automatique par commit. Si les seules lignes sont les deux `variable.set` des littérales : **STOP, sans
+`apply`**. Le `plan` n° 1 garde le traitement de R1.0.8.
 
 Suite, seulement après accord écrit D8 visant un `plan` relu :
 
@@ -1136,6 +1143,9 @@ n'est pas possible sur un service jamais déployé (NON ÉTABLI), le `plan` n° 
 - toute ligne non autorisée, même classée `safe`, entraîne **STOP** ;
 - si les seules lignes restantes sont les deux `variable.set` des littérales : **STOP et retour au propriétaire, sans
   `apply`** ;
+- **`plan` n° 2, 3 et 4 (décisions du 2026-10-30, 18:31, §12.1.1) :** toute ligne `deploy` inattendue ou toute ligne non autorisée, même classée `safe` ou de valeur documentée, entraîne
+  **STOP** et retour au propriétaire, sans déclaration automatique par commit. Si les seules lignes sont les deux
+  `variable.set` des littérales : **STOP, sans `apply`**. Le `plan` n° 1 garde le traitement de R1.0.8 ;
 - le `plan` sans changement reste un **critère de réception non démontré**. À la CLI 5.42.1, zéro ligne suppose que
   Railway ne renvoie aucun champ hors fichier (`deploy`, `build`, `source`, volume) et que son aperçu retire les
   littérales lues masquées. Ne rien saisir évite les lignes causées par une saisie, pas celles d'un défaut matérialisé
@@ -1372,6 +1382,16 @@ Texte du propriétaire, repris tel quel.
 
 **Statut :** D14 close au niveau décisionnel. A et B ratifiées. D7 tranchée par A. D6, D8, création Railway et dépenses non autorisées. C, D11, D2 et V1 différées. F2 n'est pas dans le dépôt : `.railway/railway.ts` reste à l'état F1.
 
+#### Décisions du propriétaire du 2026-10-30, 18:31
+
+Texte du propriétaire, repris tel quel.
+
+1. La règle STOP concernant les deux `variable.set` des variables littérales s'applique explicitement aux `plan` n° 2, 3 et 4. Le `plan` n° 1 conserve le traitement prévu par R1.0.8.
+2. Toute ligne `deploy` inattendue entraîne STOP et retour au propriétaire, même si la valeur est documentée et si la CLI classe la modification `safe`. Aucune déclaration automatique par commit.
+3. Le statut DÉCIDÉ (B) concerne l'interdiction de saisir manuellement une politique de redémarrage ou un délai de pré-déploiement dans l'interface `staging`. Il ne vaut pas acceptation des valeurs matérialisées par Railway.
+
+**Statut :** une autorisation de la même heure, limitée à une passe documentaire, permet de corriger le seul commentaire C5 de `.railway/railway.ts`, sans modifier le code exécutable. F2 n'est toujours pas dans le dépôt. Aucune commande Railway, aucun `plan`, `apply`, création, déploiement, secret, dépense ou push. C, D11, D2, D et V1 restent différées.
+
 ### 12.2 Décisions et conditions ouvertes (état du 2026-10-30)
 
 Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
@@ -1431,6 +1451,10 @@ Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RA
     de provenance de R1.7 ; non exécutée, aucune autorisation (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10).
 17. **Critère « `plan` sans changement » (R1.0.14)** : **non démontré** ; objectif contrôlé au `plan` n° 4, non résultat
     acquis (§11.9.7).
+18. **Portée de « DÉCIDÉ (B) » (décision du 2026-10-30, 18:31, §12.1.1)** : pour la politique de redémarrage et le délai
+    du pré-déploiement (§11.9.5), ce statut porte sur l'interdiction de saisie manuelle dans l'interface `staging`, pas
+    sur l'acceptation des valeurs matérialisées par Railway ; une telle valeur lue par un `plan` suit la règle STOP
+    (§11.9.7).
 
 ### 12.3 Consignations antérieures (2026-10-28), pour mémoire
 
