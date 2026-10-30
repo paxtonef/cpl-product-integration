@@ -37,10 +37,12 @@ du propriétaire, 2026-10-28** ; `docs/GUIDE_RAILWAY.md` §11.9). Config as Code
 `railway.toml`) n'est pas ouvert à un nouveau service.
 - *Infrastructure as Code* : ce que `.railway/railway.ts` déclare (partial `cpl-produit` : service
   `cpl-produit`, volume `/data`, réplique, pré-déploiement, `/health`, variables non secrètes et `preserve()`)
-  passe par le contrôle R1.0 puis `railway config apply`. Restent dans l'interface : source (image privée) et
-  identifiants du registre, saisie et scellement des secrets, `DATABASE_URL` composée, `PI_PUBLIC_ORIGIN`,
-  délai du pré-déploiement, politique de redémarrage, PostgreSQL (configuration explicite hors IaC, D14), adresse
-  générée. Le procès-verbal joint la sortie du `plan`.
+  passe par le contrôle R1.0 puis `railway config apply`. Source : déclarée dans le fichier dès que le registre est
+  décidé (état F2, à committer après D11, absent du fichier à ce jour ; `docs/GUIDE_RAILWAY.md` §11.9.7), copiée telle
+  quelle dans l'interface. Restent dans l'interface : identifiants du registre, saisie et scellement des secrets,
+  `DATABASE_URL` composée, `PI_PUBLIC_ORIGIN`, PostgreSQL (configuration explicite hors IaC, D14), adresse générée.
+  Rien n'est saisi pour le délai du pré-déploiement ni la politique de redémarrage en `staging` (décision B du
+  2026-10-30). Le procès-verbal joint la sortie de chaque `plan`.
 - *Interface* (réglages non couverts, ou si le propriétaire renonce à K11) : saisis à la main, chaque réglage
   de §11.1 relevé au procès-verbal.
 
@@ -59,14 +61,15 @@ Un seul point en ÉCHEC : **aucun `apply`**.
 | R1.0.3 | Propriété (`railway config partials list`) | avant le premier `apply` : aucune propriété nommée, ou seulement `cpl-produit` ; après : exactement `service.cpl-produit` et `volume.cpl-produit-data` |
 | R1.0.4 | Lecture du `plan` (`railway config plan`, valeurs masquées, sortie jointe au procès-verbal) | chaque ligne lue et expliquée |
 | R1.0.5 | Ressources créées | seulement `service.cpl-produit` et `volume.cpl-produit-data`, et seulement s'ils n'existent pas encore ; aucun service PostgreSQL créé (non déclaré) |
-| R1.0.6 | Ressources modifiées | seulement les réglages du fichier (réplique 1, `/data`, pré-déploiement `T migrer`, `/health`) ; aucune **commande de démarrage** posée ni changée ; aucune **source** ni identifiant de registre modifié ; aucun domaine |
+| R1.0.6 | Ressources modifiées | seulement les réglages du fichier (réplique 1, `/data`, pré-déploiement `T migrer`, `/health`) ; aucune **commande de démarrage** posée ni changée ; **source** : aucune ligne, sauf nouvelle image voulue au commit relevé, alors une seule ligne, de l'image relevée vers celle du commit ; `source → null` : **ÉCHEC** ; **STOP si le premier `plan` révèle un changement de source inattendu** (décision A du 2026-10-30) ; aucun identifiant de registre modifié ; aucun domaine |
 | R1.0.7 | Ressources supprimées ou remplacées | **aucune** : `0 to destroy` ; aucun volume détaché, réduit ou déplacé ; aucune ligne marquée destructive |
 | R1.0.8 | Variables littérales | `VIR_PROVIDER_MODE` = `real`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` = `15` (valeurs lisibles dans Git ; `--show-values` inutile) |
-| R1.0.9 | Variables et secrets préservés | `DATABASE_URL`, `PI_PUBLIC_ORIGIN`, `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` : déjà présents sur le service (secrets scellés) et **inchangés** dans le `plan` ; aucune variable supprimée, ni créée vide ; toute variable posée dans l'interface absente du fichier : **ÉCHEC** (ajouter `preserve()`, nouveau commit, nouveau `plan`) — sort d'une variable absente du fichier et de `preserve()` sur une variable inexistante non établis (`docs/GUIDE_RAILWAY.md` §11.9.4) |
+| R1.0.9 | Variables et secrets préservés | `DATABASE_URL`, `PI_PUBLIC_ORIGIN`, `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` : **aucune ligne** de variable les concernant dans le `plan` ; une ligne `Create service cpl-produit` est un **ÉCHEC** : le service doit exister, son changement préparé validé ; le `plan` n'établit ni leur présence ni leur valeur : présence et non-vacuité constatées dans l'interface **avant le premier déploiement**, puis par R2 (`T verifier`), valeurs non relevées ; aucune variable supprimée ; toute variable posée dans l'interface absente du fichier : **ÉCHEC** (ajouter `preserve()`, nouveau commit, nouveau `plan`) |
 | R1.0.10 | Aucune valeur exposée | aucune sortie de `--show-values` ou `--decrypt-variables` jointe ; aucun secret dans le procès-verbal |
 | R1.0.11 | Autorisation | **autorisation explicite et écrite du propriétaire**, datée, visant ce `plan` (commit et environnement) ; un `plan` revu ne vaut pas autorisation |
 | R1.0.12 | Mode d'application | `railway config apply` interactif ; les changements confirmés sont identiques au `plan` relu (sinon refus, retour en R1.0.4) ; ni `--yes`, ni `--json`, ni `--confirm-destructive` ; aucune CI |
 | R1.0.13 | Service PostgreSQL, s'il existe au moment du `plan`, y compris du premier (hors IaC, non possédé, D14 ; création avant ou après le premier `plan` non décidée, D7) | **aucune ligne** (modification, suppression, adoption) concernant ce service, sinon **STOP** ; que le `plan` puisse ou non afficher une ressource non possédée : **NON VÉRIFIÉ** ; compatibilité du partial non démontrée (`docs/GUIDE_RAILWAY.md` §11.9.5, §11.9.6) |
+| R1.0.14 | Régime établi (après le premier déploiement, R1.7 réussi) | `plan` sans changement voulu : **aucune ligne**, aucune création, modification ni suppression ; code 0 si `--detailed-exit-code` existe à la version utilisée. Toute ligne est lue. **Toute ligne non autorisée, même classée `safe`, entraîne STOP.** **Si les seules lignes restantes sont les deux `variable.set` des littérales : STOP et retour au propriétaire, sans `apply`.** Déclarer une valeur documentée par commit ne se fait qu'après ce retour, sur décision du propriétaire. Le `plan` sans changement reste un critère de réception **non démontré** : objectif contrôlé, non résultat acquis (`docs/GUIDE_RAILWAY.md` §11.9.7). Ce contrôle ne prouve pas la présence des variables `preserve()` |
 
 Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant tout déploiement.
 
@@ -76,8 +79,11 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
    Railway et l'affichage par Railway de l'empreinte exécutée, préalable du contrôle de provenance de R1.7 ; gabarit de
    Railway en `:18` exclu sans décision). Création **non autorisée** à ce jour. **Ne pas ajouter
    « Public Access »** (proxy TCP public) à PostgreSQL : réseau exclusivement privé. La numérotation de cette liste
-   ne fixe pas l'ordre de création par rapport au premier `plan`, **non décidé** (D7, R1.0.13).
-2. Service `cpl-produit` depuis l'image privée, une réplique ; volume monté sur `/data`.
+   ne fixe pas l'ordre de création : PostgreSQL est créé **après le premier `apply`** (décision A du 2026-10-30, 18:14,
+   `docs/GUIDE_RAILWAY.md` §11.9.7).
+2. Service `cpl-produit` créé vide, région **à décider** (décision C différée, `docs/GUIDE_RAILWAY.md` §11.9.7) ; volume
+   monté sur `/data` et réplique par le premier `apply`. Après celui-ci, et après commit de l'état F2 (à committer après
+   D11) : source copiée du fichier, identifiants du registre.
 3. Réglages et variables : `docs/GUIDE_RAILWAY.md` §11 et `deploy/railway/variables.exemple`, dont
    `VIR_PROVIDER_MODE=real`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15`, `DATABASE_URL` composée en
    `postgresql+psycopg2://` depuis les variables de référence du service PostgreSQL, et

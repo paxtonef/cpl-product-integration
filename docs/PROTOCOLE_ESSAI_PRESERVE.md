@@ -2,8 +2,11 @@
 
 Rédigé le 2026-10-30 à la demande du propriétaire (décision du 2026-10-30, 11:49, point 6 : `docs/GUIDE_RAILWAY.md`
 §12.1.1). **Ce protocole n'autorise rien.** Aucune opération décrite ici n'a été exécutée. Aucune création Railway,
-aucun `plan`, aucun `apply`, aucune dépense ne sont autorisés. D14 reste close au niveau décisionnel ; D7 reste
-ouverte ; R1.0.9 est inchangé.
+aucun `plan`, aucun `apply`, aucune dépense ne sont autorisés. D14 reste close au niveau décisionnel.
+
+**Mise à jour : les essais P1 et P2 ne sont plus requis pour `preserve()`** (décision A du propriétaire du 2026-10-30,
+18:14, `docs/GUIDE_RAILWAY.md` §12.1.1 : D7 tranchée, R1.0.9 amendé). Le protocole est conservé pour mémoire ; ses mentions
+de D7 et de R1.0.9 datent d'avant cette décision. Seule V1 (§10) reste à exécuter, sur autorisation ; elle est différée.
 
 Étiquettes : **DOCUMENTÉ** (écrit sur docs.railway.com, lu le 2026-10-30, sans compte ni CLI) ; **NON VÉRIFIÉ** (rien ne
 l'établit) ; **NON ÉTABLI** (absent de la documentation lue) ; **DÉDUIT** (hypothèse de l'assistant, jamais un fait).
@@ -37,6 +40,8 @@ le 2026-10-30 ne tranche aucun de ces cinq points :
   l'`apply` n'y toucherait pas ; la sémantique documentée du partial (§11.9.1) reste le seul appui.
 - Si le `plan` ne dit rien du sort d'une variable, le point reste **ouvert**. Le protocole ne prévoit pas d'`apply`
   pour le lever : ce serait une décision distincte du propriétaire (D8).
+- Pour (a) à la création du service, un `plan` ne suffit pas : la CLI 5.42.1 (code lu, non exécuté) transmet les marqueurs
+  au serveur sans erreur locale, et leur traitement ne s'observe qu'au serveur. Ce cas est évité par la décision A.
 
 ## 2. Variantes (présentées sans choix)
 
@@ -65,15 +70,17 @@ Une combinaison reste possible (P2 d'abord, P1 ensuite), sans être proposée co
 4. **Installation de la CLI, `login`, `link`** : chacun exige une autorisation distincte (règles permanentes).
 5. **Valeurs factices non secrètes uniquement.** Aucune génération ni saisie de secret réel, en `staging` comme en
    production (décision du 2026-10-30, 11:49, point 7).
-6. **Version de la CLI : 5.42.1 au moins** (`railway --version` ; minimum exigé par le SDK 3.16.0, §11.9.6).
-7. **`.railway/` et Git.** `.railway/railway.ts` est suivi par Git, et il doit le rester sans changement. Le **fichier
-   de lien** que `railway link` écrit sous `.railway/` ne doit jamais être suivi. Son nom n'est pas documenté, et
-   `.railway/` n'est pas ignoré par le dépôt. Donc aucun `git add` global, et aucune copie du contenu de ce fichier
-   (identifiants).
+6. **Version de la CLI : exacte, à décider** (`railway --version` ; décision D non ratifiée, `docs/GUIDE_RAILWAY.md`
+   §11.9.8). 5.42.1 est la référence provisoire de la vérification locale et le minimum exigé par le SDK 3.16.0 (§11.9.6).
+7. **`.railway/` et Git.** `.railway/railway.ts` est suivi par Git, et il doit le rester sans changement. La CLI 5.42.1
+   écrit le lien dans `~/.railway/config.json`, hors du dépôt, avec les jetons de connexion. Ce fichier ne se copie ni ne
+   se colle. Aucun fichier nouveau n'est attendu sous `.railway/`, qui n'est pas ignoré par le dépôt : aucun `git add`
+   global.
 8. **Worktree propre et commit relevé** (§11.9.6, préalable 4). `npm ci --ignore-scripts` à la racine, `npm ls railway`
    → `railway@3.16.0`. Pour P2 : mêmes contrôles dans un dossier hors dépôt, avec la même version du SDK.
-9. **Aucun `RAILWAY_TOKEN` ni `RAILWAY_API_TOKEN`** dans l'environnement, contrôlé sans afficher de valeur :
-   `test -z "${RAILWAY_TOKEN:-}${RAILWAY_API_TOKEN:-}" && echo absents`.
+9. **Aucun `RAILWAY_TOKEN`, `RAILWAY_API_TOKEN`, `RAILWAY_PROJECT_ID` ni `RAILWAY_ENVIRONMENT_ID`** dans l'environnement,
+   contrôlé sans afficher de valeur :
+   `test -z "${RAILWAY_TOKEN:-}${RAILWAY_API_TOKEN:-}${RAILWAY_PROJECT_ID:-}${RAILWAY_ENVIRONMENT_ID:-}" && echo absents`.
 10. **Aucune restauration en cours** (`CPL_MAINTENANCE=1`) dans l'environnement visé.
 
 ## 4. Opérations envisagées
@@ -108,7 +115,7 @@ Chaque étape commence après relecture de la précédente par l'assistant.
 | E1 | `railway --version` | précondition 6 |
 | E2 | Contrôle de la précondition 9 | absence de jeton |
 | E3 | `railway login` (D5), `railway link --project <projet> --environment <environnement>` | lien |
-| E4 | `git status --short --ignored -- .railway` | fichier nouveau : nom seulement, jamais son contenu |
+| E4 | `git status --short --ignored -- .railway` | aucun fichier nouveau attendu (CLI 5.42.1) ; sinon nom seulement, jamais son contenu, et STOP (§8, point 11) |
 | E5 | `railway config partials list` | aucune propriété nommée attendue |
 | E6 | `railway config plan`, environnement vide | (c), puis (a) sans service |
 | E7 | Seulement si PR1 est autorisée et faite : `railway config plan` | (b), (a) avec service existant, effet d'un service déjà créé |
@@ -145,6 +152,7 @@ Niveaux estimés par l'assistant (DÉDUIT).
 | Mauvais projet ou environnement lié | moyen | relire le nom affiché par le `plan` (R1.0.2) avant toute lecture du reste |
 | Cible modifiée pour l'essai (P1), ce qui fausse un futur premier `plan` | moyen | préparations autorisées une à une ; état consigné au procès-verbal ; retrait autorisé à part |
 | Conclusion tirée d'une absence de ligne | moyen | limite du §1 ; résultat consigné comme « non affiché » |
+| Conclusion sur (a) à la création tirée d'un `plan` | moyen | Ha2 et Ha3 ne se distinguent qu'au serveur ; un `plan` ne suffit pas (§1, §7) |
 | Résultat de P2 étendu à tort au fichier réel | moyen | lecture point par point, §2 |
 | Essai ambigu à cause des changements préparés (PR1) | moyen | le noter tel quel ; aucun déploiement pour le lever |
 | Dépense engagée par souscription ou ressource oubliée | moyen | D2 ; STOP sur toute demande de paiement ; §6 |
@@ -176,13 +184,17 @@ de 30 USD/mois reste proposé, non confirmé.
 ## 7. Résultats attendus (hypothèses, sans décision)
 
 Toutes les hypothèses sont **DÉDUIT** : aucune n'est un fait, et d'autres résultats restent possibles. Les implications
-sont des éléments à soumettre au propriétaire. Aucune ne modifie R1.0.9, le §11.9.4 ni D7.
+sont des éléments à soumettre au propriétaire. Aucune ne modifie les décisions A et B du 2026-10-30 ; les mentions de
+R1.0.9 et de D7 du tableau datent d'avant la décision A.
+
+L'hypothèse Ha1 (échec du `plan`) est **retirée au niveau local** : la CLI 5.42.1 ne produit aucune erreur locale à la
+création (code lu, non exécuté). Ha2 et Ha3 ne se distinguent qu'au serveur, et le `plan` ne suffit pas pour (a) à la
+création.
 
 | Comportement | Hypothèse (DÉDUIT) | Ce que cela impliquerait |
 |---|---|---|
-| (a) | Ha1 : le `plan` échoue (variable à préserver introuvable) | la lecture stricte de R1.0.9 (variables déjà présentes) resterait nécessaire ; élément pour D7 : le service et ses variables existeraient avant le premier `apply` |
-| (a) | Ha2 : le `plan` annonce la création d'une variable vide | R1.0.9 : ÉCHEC (« ni créée vide ») ; le §11.9.4, point 2, serait établi dans ce sens ; D7 : même élément que Ha1 |
-| (a) | Ha3 : le `plan` n'affiche aucune ligne pour ces variables | sort non établi par le `plan` ; §11.9.4, point 2, reste ouvert ; R1.0.9 inchangé ; la suite relève du propriétaire |
+| (a) | Ha2 : à la création par `apply`, le serveur crée une variable vide | non observable par le `plan` ; une variable vide se lit comme `preserve` (CLI 5.42.1) ; cas évité par la décision A |
+| (a) | Ha3 : à la création par `apply`, le serveur ne crée pas la variable | se distingue de Ha2 au serveur seulement ; cas évité par la décision A ; sur un service existant, `preserve()` est silencieux (CLI 5.42.1) |
 | (b) | Hb1 : ligne de suppression, marquée destructive | STOP ; §11.9.4, point 1, serait établi ; confirme la prudence de R1.0.9 et l'interdiction d'`apply` sous `CPL_MAINTENANCE=1` |
 | (b) | Hb2 : aucune ligne | suggère que la variable est ignorée, sans le prouver (§1) ; §11.9.4 reste prudent ; R1.0.9 inchangé |
 | (b) | Hb3 : essai non concluant (changement préparé, §4.2) | point ouvert ; aucun déploiement pour le lever sans décision |
@@ -207,9 +219,11 @@ Arrêt immédiat, aucune autre commande, retour à l'assistant, dans chacun de c
 6. toute demande de paiement ou de souscription, toute limite de forfait, toute invitation à passer à un forfait supérieur ;
 7. toute erreur inattendue, ou toute sortie différente de ce que la grille permet d'expliquer ;
 8. projet ou environnement affiché autre que celui autorisé ;
-9. CLI plus ancienne que 5.42.1, ou aide de la CLI différente des formes indiquées ;
+9. CLI différente de la version exacte fixée par le propriétaire (décision D non ratifiée : sans version fixée, aucun
+   essai), ou aide de la CLI différente des formes indiquées ;
 10. toute demande de confirmation, ou toute proposition d'`apply`, de `pull` ou de `migrate` ;
-11. tout fichier nouveau sous `.railway/` suivi par Git, ou toute modification de `.railway/railway.ts`.
+11. tout fichier nouveau sous `.railway/` (aucun n'est attendu : la CLI 5.42.1 écrit le lien dans `~/.railway/config.json`,
+    hors du dépôt), ou toute modification de `.railway/railway.ts`.
 
 Un STOP n'est pas levé par l'assistant ni par l'exécutant : le propriétaire décide de la suite.
 
@@ -217,5 +231,14 @@ Un STOP n'est pas levé par l'assistant ni par l'exécutant : le propriétaire d
 
 **Aucune n'est accordée. Le protocole n'autorise rien.** Sa rédaction ne vaut ni autorisation de créer la cible, ni
 autorisation D6, ni autorisation D8, ni lecture GHCR, ni dépense, ni installation de la CLI, ni connexion. Chaque
-autorisation reste indépendante, écrite et datée. Le choix entre P1, P2 ou une autre voie n'est pas fait. D7 reste
-ouverte, R1.0.9 est inchangé, et les décisions déjà ratifiées ne sont pas modifiées.
+autorisation reste indépendante, écrite et datée. Les essais P1 et P2 ne sont plus requis pour `preserve()`. D7 est
+tranchée et R1.0.9 amendé par la décision A du 2026-10-30 (18:14), et les décisions déjà ratifiées ne sont pas modifiées.
+
+## 10. Vérification V1 (empreinte, R1.7), NON EXÉCUTÉE
+
+Objet : Railway accepte-t-il `ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>`, et affiche-t-il
+l'empreinte exécutée ? Projet jetable, un service dans l'interface, valeurs factices non secrètes. Ni volume, ni IaC,
+ni `link`, `plan`, `apply`. Relever l'acceptation et l'affichage, retirer le projet. Refus ou absence d'affichage :
+STOP, retour au propriétaire. Autorisations : §10 du rapport `RAILWAY_CLOTURE_ANALYSE_LOCALE.md`. Coût : NON ÉTABLI.
+
+V1 est **différée** : aucune autorisation n'est accordée, ni lecture GHCR, ni création du projet jetable, ni dépense (D2).

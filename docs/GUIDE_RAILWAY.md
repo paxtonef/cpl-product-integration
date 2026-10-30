@@ -121,10 +121,13 @@ docker push <registre>/<espace>/cpl-produit:<commit PI>     # paquet PRIVÉ ; ja
 ## 5. Services, volume, variables
 
 1. Projet Railway (cible cadrée D3 : projet neuf `cpl-produit-test`, environnement `staging`, **non créée**) ;
-   service PostgreSQL du projet.
-2. Service `cpl-produit` depuis l'image privée (identifiants du registre dans ses réglages), une réplique.
-3. Volume attaché au service, point de montage `/data`.
-4. Variables : `deploy/railway/variables.exemple` (secrets scellés, saisis dans Railway) ;
+   service PostgreSQL du projet, créé après le premier `apply` (décision A du 2026-10-30, §11.9.7).
+2. Service `cpl-produit` créé **vide**, région **à décider** (décision C différée), choisie à la création (§11.9.7).
+   Le volume, monté sur `/data`, et la réplique viennent du premier `apply`.
+3. Après le premier `apply` : source copiée du fichier (état F2, à committer après D11, §11.9.7), identifiants du
+   registre dans les réglages du service.
+4. Variables, après le premier `apply` et avant le déploiement : `deploy/railway/variables.exemple` (secrets scellés,
+   saisis dans Railway) ;
    `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15` au moins ; `PI_PUBLIC_ORIGIN` = adresse Railway du service ;
    `DATABASE_URL` **composée** en `postgresql+psycopg2://…` à partir des variables de référence du service
    PostgreSQL (SQLAlchemy 2.1 choisit `psycopg`, non installé, pour une URL `postgresql://` nue : constaté
@@ -687,7 +690,7 @@ Revérifié le 2026-10-29 avec le SDK installé depuis le verrou du dépôt : in
 
 **Nom du projet (D3, 2026-10-29).** `project(name, …)` exige un nom (type `string`) ; la référence documente
 `ctx.projectName` comme « The linked Railway project name ». Le fichier garde `ctx.projectName ?? …` : sous la
-CLI, le nom est celui du projet lié ; le repli ne sert qu'hors CLI. Repli changé de `cpl-produit` en
+CLI 5.42.1, le contexte est vide, le repli `cpl-produit-test` est utilisé, le nom n'entre pas dans le diff. Repli changé de `cpl-produit` en
 `cpl-produit-test` (cible D3). Évalué localement : sans `projectName`, graphe nommé `cpl-produit-test` ; avec un
 `projectName` fourni, graphe nommé d'après lui. Ce que la CLI fait d'un nom différent du projet lié (renommage
 ou non) : non documenté, moteur dans la CLI, **NON VÉRIFIÉ** ; tout renommage proposé par un `plan` : arrêt
@@ -731,18 +734,18 @@ now ships in the CLI, not the TypeScript SDK », message du SDK 3.16.0).
 Décision K8 (§11.2.1) : sans effet sur les variables ; le fichier ne déclare aucune version de PostgreSQL et
 reste inchangé.
 
-**Non établi à la source (conditions préalables au premier `apply`) :**
-1. Ce que fait un `apply` d'une variable présente sur Railway mais **absente** de `env`. Indices seulement :
-   suppression d'une variable classée destructive, option `pull --omit-preserved-variables` (« Omit unknown
-   variables instead of rendering `preserve()` »). Conséquence de prudence : toute variable posée dans
-   l'interface doit figurer dans le fichier (littérale ou `preserve()`) **avant** le `apply` suivant. En
-   particulier, **aucun `apply` pendant une maintenance** : `CPL_MAINTENANCE=1` (restauration, §7) n'est pas
-   déclaré et pourrait être retiré, ce qui relancerait le montage pendant la restauration.
-2. Ce que fait `preserve()` sur une variable qui **n'existe pas encore** (création vide, erreur ou absence).
-   Les six variables `preserve()` doivent donc exister, avec leur valeur, avant le premier `apply`, ou le
-   `plan` doit montrer explicitement leur sort.
+**État de ces deux points (CLI 5.42.1, code lu, non exécuté ; effet sur Railway NON ÉTABLI) :**
+1. Variable présente sur Railway, absente de `env` : la CLI 5.42.1 propose `variable.delete`, sévérité destructive
+   (code lu, non exécuté). Effet de l'`apply` non observé. La prudence existante et l'interdiction d'`apply` sous
+   `CPL_MAINTENANCE=1` sont maintenues : toute variable posée dans l'interface figure dans le fichier (littérale ou
+   `preserve()`) **avant** le `apply` suivant, et **aucun `apply` pendant une maintenance** (restauration, §7).
+2. `preserve()` sur un service existant : aucune ligne, rien n'est transmis, la variable n'est ni créée ni modifiée
+   (code lu). Le `plan` ne montre jamais ces variables. À la création du service par `apply`, les marqueurs sont
+   transmis au serveur : traitement **NON ÉTABLI**, ce cas est évité si le service existe avant le premier `apply`
+   (décision A du 2026-10-30, §11.9.7).
 
-Protocole d'essai de ces points, documentaire, **rien n'est exécuté, aucune autorisation** : `docs/PROTOCOLE_ESSAI_PRESERVE.md`.
+Protocole d'essai de ces points, documentaire, **rien n'est exécuté, aucune autorisation** ; ses essais P1 et P2 ne sont
+plus requis pour `preserve()` (décision A) : `docs/PROTOCOLE_ESSAI_PRESERVE.md`.
 
 Interdits : `railway config pull --include-variables` (« writes non-sealed values, including secrets that were
 never sealed, into `.railway/railway.ts` ») ; tout identifiant de registre dans le fichier (le type
@@ -755,13 +758,15 @@ never sealed, into `.railway/railway.ts` ») ; tout identifiant de registre dans
 |---|---|---|
 | Service `cpl-produit` | `service("cpl-produit", …)` | PRÉPARÉ |
 | Réplique unique | `replicas: 1` | PRÉPARÉ |
-| Volume `/data` | `volume("cpl-produit-data")` et `volumeMounts`, **sans** `region` ni `sizeMB` (non décidés ; taille liée au forfait, §11.3) ; valeur retenue par Railway en leur absence : non documentée | PRÉPARÉ ; NON VÉRIFIÉ |
+| Volume `/data` | `volume("cpl-produit-data")` et `volumeMounts` ; `region` et `sizeMB` (**à décider**, décision C différée ; taille liée au forfait, §11.3) absents du premier `apply`, ajoutés seulement avec les valeurs relevées si le `plan` suivant montre un écart (§11.9.7) | PRÉPARÉ ; NON VÉRIFIÉ |
 | Pré-déploiement | `preDeploy: "/opt/cpl-produit/src/pi/deploy/railway/taches.sh migrer"` (chaîne du §11.1, sans enveloppe), compilé en tableau d'un élément ; forme d'appel par Railway non documentée (K12, R1.5) | PRÉPARÉ ; NON VÉRIFIÉ |
-| Délai du pré-déploiement | interface (non documenté en IaC ; le champ n'apparaît qu'une fois la commande saisie) ; valeur non fixée (K12) | interface |
+| Délai du pré-déploiement | **aucun** en `staging` : rien n'est saisi (décision B du 2026-10-30) ; une saisie dans l'interface produirait une ligne de suppression (CLI 5.42.1). K12 fait échouer une forme refusée ; à réexaminer avant la production | DÉCIDÉ (B) |
 | Contrôle de santé | `healthcheck: "/health"`, délai par défaut (non déclaré) | PRÉPARÉ |
 | Commande de démarrage | **non déclarée** ; le SDK n'émet aucun `startCommand`. Effet de l'omission quand une commande existe déjà : **non documenté** ; R1.3 reste obligatoire | CONFIRMÉ (graphe local) ; NON VÉRIFIÉ |
-| Source (image privée) et identifiants du registre | **source omise** : « Omit `source` when `.railway/railway.ts` should manage service settings but not declare a GitHub repository or Docker image ». Le SDK compile alors un service `empty`. À la création d'un service qui n'existe pas encore : service sans source attendu, non documenté. Image et identifiants (forfait Pro) saisis dans l'interface ; registre non décidé | PRÉPARÉ ; NON VÉRIFIÉ |
-| Politique de redémarrage | interface (défaut `On Failure`, 10) | interface |
+| Source (image privée) | omise à l'amorçage, sur service vide (F1) : « Omit `source` when `.railway/railway.ts` should manage service settings but not declare a GitHub repository or Docker image » ; **déclarée durablement** par `source: image(…)` dans F2, état durable **à committer après D11** (chaîne **à décider**, absente de `.railway/railway.ts` à ce jour), copiée telle quelle dans l'interface. Sous la CLI 5.42.1, une source présente sur Railway et omise du fichier produit `source → null`, sévérité `safe` (`change_set.rs:416-457`) ; traitement par le serveur NON ÉTABLI ; R1.0.6 arrête ce cas | PRÉPARÉ (F1) ; F2 NON COMMITTÉ ; NON VÉRIFIÉ |
+| Identifiants du registre | interface seulement, jamais dans le fichier ; hors diff tant que `source` déclare une image ; `source` retirée du fichier : effacement proposé, ligne `deploy` sans détail (CLI 5.42.1) ; champ disponible avant toute source : NON ÉTABLI ; « Private registry credentials are available on the **Pro plan**. » (`/builds/private-registries`) | interface |
+| Mises à jour automatiques de l'image (`autoUpdates`) | non déclarées. Hors Docker Hub et `ghcr.io` : hors diff, et `image(…, { autoUpdates })` lève une erreur à l'évaluation, donc à ne jamais déclarer (CLI 5.42.1, SDK 3.16.0). Docker Hub ou `ghcr.io` : champ comparé, une ligne `source.autoUpdates…` se traite selon R1.0.14. Contrôle à l'écran : mises à jour automatiques non configurées | NON VÉRIFIÉ |
+| Politique de redémarrage | **ne rien saisir** (décision B du 2026-10-30) : le défaut documenté (« The default is `On Failure` with a maximum of 10 restarts. », `/deployments/restart-policy`) est la valeur préparée ; une saisie produirait une ligne de suppression (CLI 5.42.1) | DÉCIDÉ (B) |
 | Délai d'arrêt | variable littérale (§11.9.4) | PRÉPARÉ |
 | PostgreSQL privé | **non déclaré**, configuration explicite hors IaC (D14 ratifiée le 2026-10-30, ci-dessous) ; réseau exclusivement privé, aucun domaine public, aucun proxy TCP ; « Public Access » interdit, contrôlé en R3.2 | DÉCIDÉ (méthode, réseau) ; PRÉPARÉ (procédure) ; NON VÉRIFIÉ sur Railway ; NON AUTORISÉ (création) |
 | Version PostgreSQL | règle K8 (§11.2.1) : version majeure du serveur égale à celle de `pg_dump`/`pg_restore` de l'image ; contrôle de réception R1.7 obligatoire ; différence = STOP | décidée ; NON VÉRIFIÉ sur Railway |
@@ -955,8 +960,10 @@ validés ne sont pas remis en cause.
 
 #### 11.9.6 `plan` et `apply` futurs (NON EXÉCUTÉS)
 
-Préalables : chaîne des autorisations ci-après ; projet et environnement existants ; CLI Railway 5.42.1
-au moins (minimum exigé par le SDK 3.16.0) et `railway login`, `railway link`, sur le poste de l'exploitant ;
+Préalables : chaîne des autorisations ci-après ; projet et environnement existants ; service `cpl-produit` créé vide
+(décision A, §11.9.7) ; CLI Railway à version **exacte**, à décider (§11.9.8 ; 5.42.1 : minimum exigé par le SDK 3.16.0
+et référence provisoire de la vérification locale), mise à jour automatique désactivée, et `railway login`,
+`railway link`, sur le poste de l'exploitant ;
 SDK `railway` installé à la racine du dépôt, ce que la CLI exige (« Install the SDK from the repository root »,
 page `/cli/config`, relue le 2026-10-29). Décision D4 du propriétaire (2026-10-28, 22:20) : ajout fait le
 2026-10-29, dans un commit distinct : `package.json` (privé, une seule dépendance, `railway` en version exacte
@@ -973,19 +980,21 @@ existant ; **non créée**. L'environnement de test dépend de décisions encore
 coût, registre privé : D2, D11) ; premier `plan` : autorisation distincte, **non donnée** (D6) ; tout `apply`,
 y compris dans l'environnement de test, reste soumis à R1.0 et à un accord écrit, daté, associé à un commit, un
 environnement et un `plan` déterminés, **non donné** (D8) ; ordre de création (D7) :
-ouvert jusqu'à résolution de R1.0.9 / §11.9.4, c'est-à-dire après vérification de la sémantique de `preserve()` et du comportement du `plan`.
+**tranché par la décision A du propriétaire du 2026-10-30 (18:14)**, §12.1.1 : service `cpl-produit` créé vide à la
+main, premier `apply` sous F1, PostgreSQL après ce premier `apply` (§11.9.7).
 
 **Ordre des autorisations (décision du propriétaire du 2026-10-30, 11:49, §12.1.1) :** autorisation de création de la
 cible → création de la cible → autorisation D6 → premier `plan`. Chaque autorisation est indépendante ; **aucune n'est
 accordée aujourd'hui**. Cet ordre concerne les autorisations et le premier `plan` : il ne préjuge pas de l'ordre de
-création de PostgreSQL et du service applicatif, qui relève toujours de D7.
+création de PostgreSQL et du service applicatif, qui relevait de D7, tranchée depuis par la décision A (§11.9.7).
 
-**PostgreSQL et premier `plan` (D7, D14) :** que PostgreSQL soit créé avant ou après le premier `plan` n'est **pas
-décidé**. Si le service PostgreSQL existe au moment du premier `plan`, la grille R1.0 (R1.0.13) exige **aucune
-ligne** (modification, suppression, adoption) concernant ce service, sinon **STOP**. Que le `plan` puisse ou non
+**PostgreSQL et premier `plan` (décision A, D14) :** PostgreSQL est créé **après le premier `apply`** (décision A) ; il
+n'existe donc pas au premier `plan`. Si le service PostgreSQL existe au moment d'un `plan`, la grille R1.0 (R1.0.13)
+exige **aucune ligne** (modification, suppression, adoption) concernant ce service, sinon **STOP**. Que le `plan` puisse ou non
 afficher une ressource non possédée : **NON VÉRIFIÉ**.
 
-**Constats sur R1.0.9 et D7 (2026-10-30), sans décision ; D7 reste ouverte.** R1.0 est un contrôle préalable à
+**Constats sur R1.0.9 et D7 (2026-10-30), antérieurs à la décision A, conservés pour mémoire ; D7 est tranchée et
+R1.0.9 amendé par la décision A du 2026-10-30 (18:14), §12.1.1.** R1.0 est un contrôle préalable à
 `apply` (CONFIRMÉ, texte de R1.0) : R1.0.9 ne pose aucune condition à la **génération** d'un `plan`, mais un `plan`
 qui montrerait une des six variables `preserve()` absente est en ÉCHEC et n'ouvre aucun `apply`. La dépendance vise
 ces six variables **sur le service `cpl-produit`**, non le service PostgreSQL : `.railway/railway.ts` ne référence
@@ -1015,12 +1024,15 @@ Préalables :
 0. Mode de création de PostgreSQL 17 (D14 du 2026-10-30, point 4, §12.1.1) : choix ratifié, configuration explicite
    hors IaC ; seul le blocage décisionnel lié à ce choix est levé, les préalables suivants restent à remplir.
 1. Autorisation de création de la cible donnée, puis cible créée par le propriétaire : projet neuf
-   `cpl-produit-test`, environnement `staging` (D3), sans rattachement à un projet existant.
+   `cpl-produit-test`, environnement `staging` (D3), sans rattachement à un projet existant. Service `cpl-produit`
+   créé **vide** par le propriétaire, sur autorisation propre, son changement préparé validé (décision A, §11.9.7).
 2. D6 donnée par écrit (datée, visant ce commit et cet environnement), après la création de la cible (décision du
    2026-10-30, 11:49, §12.1.1).
-3. CLI Railway installée, **5.42.1 au moins** (`railway --version`). Ce minimum est exigé par le SDK 3.16.0
-   (message du SDK : « requires Railway CLI 5.42.1 or newer ») ; la documentation relue ne donne pas de version
-   et renvoie à `/cli#installing-the-cli`.
+3. CLI Railway installée à version **exacte**, mise à jour automatique désactivée (`railway --version`,
+   `railway autoupdate status`). **Version à décider** (décision D non ratifiée, §11.9.8) ; aucune n'est retenue pour
+   l'installation. 5.42.1 est la version de référence provisoire de la vérification locale, et le minimum exigé par le
+   SDK 3.16.0 (message du SDK : « requires Railway CLI 5.42.1 or newer ») ; la documentation relue ne donne pas de
+   version et renvoie à `/cli#installing-the-cli`.
 4. Commit relevé, worktree propre : `git --no-pager log -1 --format='%H %s'`, `git --no-pager log -1 -- .railway`
    et `git status --short` (vide).
 5. À la racine du dépôt : `npm ci --ignore-scripts`, puis `npm ls railway` → `railway@3.16.0` (verrou du dépôt ;
@@ -1036,11 +1048,11 @@ railway config partials list
 railway config plan                 # valeurs masquées par défaut
 ```
 
-- `railway link` : la page `/cli/link` indique que le lien est enregistré « in a `.railway` directory in your
-  project root », dossier qui contient déjà `.railway/railway.ts` ; le nom du fichier écrit n'est pas documenté
-  (**NON VÉRIFIÉ** ; à rapprocher de R1.0.1, « aucun autre fichier dans `.railway/` »). Si `git status` montre
-  un fichier nouveau sous `.railway/` : ne pas le commiter, ne pas en coller le contenu (identifiants du projet
-  et de l'environnement), signaler son nom seulement.
+- `railway link` : la CLI 5.42.1 écrit le lien dans `~/.railway/config.json`, hors du dépôt, avec les jetons de
+  connexion. Ce fichier ne se copie ni ne se colle. Aucun fichier nouveau n'est attendu sous `.railway/`. La page
+  `/cli/link` dit autre chose (« in a `.railway` directory in your project root ») : pour cette version, le code lu
+  fait foi. Si `git status` montre tout de même un fichier nouveau sous `.railway/` : ne pas le commiter, ne pas en
+  coller le contenu, signaler son nom seulement.
 - Aucun `RAILWAY_TOKEN` ni `RAILWAY_API_TOKEN` dans l'environnement (connexion par `railway login`, D5).
 - **Interdits** : `--show-values`, `--decrypt-variables` ; `apply` sous toutes ses formes (`railway config
   apply`, `apply --plan`, `migrate --apply`) ; `pull --include-variables` ; `init --force`.
@@ -1049,10 +1061,13 @@ Retour à l'assistant : la sortie de `railway config partials list` et celle de 
 après relecture par le propriétaire, sans aucune valeur secrète. Grille de lecture : R1.0 de
 `docs/RECEPTION_RAILWAY.md` (environnement `staging` du projet `cpl-produit-test` en R1.0.2, propriété en
 R1.0.3, ressources créées, modifiées, supprimées en R1.0.5 à R1.0.7, variables en R1.0.8 et R1.0.9, service
-PostgreSQL déjà existant en R1.0.13).
+PostgreSQL déjà existant en R1.0.13). Attendu sous F1 (§11.9.7) : aucune ligne `Create service cpl-produit` ; création
+du volume ; réglages du fichier ; les deux littérales.
 
 Arrêt : **aucun `apply`** (D8). Toute ligne destructive, tout nom de projet modifié (renommage), toute variable
 supprimée, toute ligne concernant un service PostgreSQL existant : arrêt immédiat et retour à l'assistant.
+**STOP si le premier `plan` révèle un changement de source inattendu** (décision A), y compris une ligne `source.type`
+sur le service vide (CLI 5.42.1 : `source: {}` renvoyé par Railway se lirait `github`, §11.9.7).
 
 Suite, seulement après accord écrit D8 visant un `plan` relu :
 
@@ -1078,6 +1093,92 @@ automatique », et le flux exige un jeton de projet (`RAILWAY_TOKEN`), qui n'est
 Contrôles de réception encore nécessaires : R1.0 (nouveau), R1.3 (aucune commande de démarrage), R1.5 (forme
 du pré-déploiement, K12), R1.6 (`real`), R1.7 (égalité des versions majeures PostgreSQL, K8 ; provenance de
 l'image, entrée distincte), R3.2 (PostgreSQL privé).
+
+#### 11.9.7 Séquence et régime établi (décisions A et B du 2026-10-30, 18:14 ; NON EXÉCUTÉE)
+
+Décisions : §12.1.1. **Cette section n'autorise rien** : ni création, ni `plan`, ni `apply`, ni secret, ni déploiement,
+ni dépense. Chaque étape garde son autorisation propre, écrite et datée.
+
+**Deux états du fichier.** **F1** est le `.railway/railway.ts` actuel : il sert au premier `apply`, sur un service créé
+vide. **F2** est l'état durable retenu (décision B) : `source: image(…)`, huit `preserve()` d'exploitation
+(`PI_CONSERVATION_IDENTIFIANTS_JOURS`, `PI_CONSERVATION_DOSSIERS_JOURS`, `PI_CONSERVATION_MEDIAS_JOURS`,
+`PI_CONSERVATION_JOURNAUX_JOURS`, `PI_CONSERVATION_SAUVEGARDES_JOURS`, `SAUVEGARDE_EXTERNE_SCRIPT`, `PGDR_V1_MANIFEST`,
+`CPL_MAINTENANCE`), volume aligné si nécessaire. **F2 n'est pas dans le dépôt** : c'est un état **à committer après
+D11**, et sa chaîne d'image reste **à décider** (chemin complet, domaine du registre compris, sans `postgres`, `mysql`,
+`redis` ni `mongo`, CLI 5.42.1).
+
+| # | Étape | Fichier | Attendu |
+|---|---|---|---|
+| 1 | Service `cpl-produit` créé **vide** à la main (« `Empty Service` »), région **à décider** (décision C différée) ; changement préparé validé | — | aucune source, aucune variable, aucun domaine |
+| 2 | `plan` n° 1 | F1 | aucune ligne `Create service cpl-produit` ; création du volume ; réglages ; les deux littérales. **STOP si ce `plan` révèle un changement de source inattendu** (décision A) |
+| 3 | `apply` n° 1, sur accord D8 | F1 | `partials list` : les deux ressources ; champ de démarrage vide |
+| 4 | `plan` n° 2, de lecture : **aucun `apply` ne suit** | F1 | cas ci-dessous |
+| 5 | PostgreSQL 17 hors IaC (§11.9.5), **après ce premier `apply`** (décision A) ; secrets de `staging` et nouvelle lecture GHCR sur autorisations propres | — | aucune ligne sur ce service (R1.0.13) |
+| 6 | Commit de F2, après D11 et transfert de l'image | F2 | fichier d'abord, interface ensuite |
+| 7 | Variables, secrets scellés, source **copiée de F2**, identifiants du registre ; validation sans redéploiement (Alt + Deploy) | F2 | présence et non-vacuité constatées à l'écran (R1.0.9) |
+| 8 | `plan` n° 3 | F2 | aucune ligne visée ; toute ligne : règles ci-dessous |
+| 9 | Premier déploiement, R1.6, R1.7, réception | F2 | R1.7 réussi : K8 et provenance |
+| 10 | `plan` n° 4, avec `--detailed-exit-code` si l'aide de la version installée le propose | F2 | aucune ligne visée, code 0 : entrée en régime établi (R1.0.14) |
+
+**Sous F1, aucun `plan` après l'étape 7** : il proposerait `source → null` et l'effacement des identifiants du registre
+(CLI 5.42.1). Le `plan` n° 3 ne suffit pas : le déploiement peut matérialiser des valeurs côté serveur. Si Alt + Deploy
+n'est pas possible sur un service jamais déployé (NON ÉTABLI), le `plan` n° 3 est reporté après le déploiement et le
+`plan` n° 4 tient lieu des deux.
+
+**Cas du `plan` n° 2 :**
+- **Cas 1, aucune ligne :** ne rien déclarer pour le volume.
+- **Cas 2, ligne limitée à `config.region` ou `config.sizeMB` du volume :** destructive si `region` diffère, `safe` si
+  seul `sizeMB` diffère (CLI 5.42.1). Dans les deux cas : retour au propriétaire, aucun `apply`. Les valeurs relevées
+  passent dans F2.
+- **Cas 3, autre ligne :** STOP.
+
+**Lecture des `plan` après le premier `apply` (décision B, amendée) :**
+- toute ligne non autorisée, même classée `safe`, entraîne **STOP** ;
+- si les seules lignes restantes sont les deux `variable.set` des littérales : **STOP et retour au propriétaire, sans
+  `apply`** ;
+- le `plan` sans changement reste un **critère de réception non démontré**. À la CLI 5.42.1, zéro ligne suppose que
+  Railway ne renvoie aucun champ hors fichier (`deploy`, `build`, `source`, volume) et que son aperçu retire les
+  littérales lues masquées. Ne rien saisir évite les lignes causées par une saisie, pas celles d'un défaut matérialisé
+  par Railway. Le contrôle réel a lieu au `plan` n° 4 ;
+- le `plan` ne prouve ni la présence ni la non-vacuité des variables `preserve()` (R1.0.9, R2).
+
+**Régime établi, règles durables :** le fichier d'abord, l'interface ensuite ; aucune saisie de réglage que le fichier
+ne déclare pas ; aucun `apply` pendant `CPL_MAINTENANCE=1`.
+
+| Opération | Attendu |
+|---|---|
+| Nouvelle image | commit de la chaîne, `plan` : une seule ligne `source` ; `apply` sur accord D8 ; déploiement si l'`apply` n'en lance pas (NON ÉTABLI) ; R1.7 rejoué |
+| Nouvelle variable | fichier d'abord (`preserve()` ou littérale), interface ensuite |
+| Retour arrière d'image | par le fichier : un retour fait seulement dans l'interface crée une ligne `source`, et un `apply` ultérieur le défait (DÉDUIT) |
+| Agrandissement du volume | `sizeMB` déclaré et augmenté, sur accord D8 ; réduction interdite |
+
+**Région : à décider (décision C différée).** Page `/deployments/regions` : « Volumes follow the region of the service
+to which they are attached. » ; une région se choisit dans les réglages du service, et le déploiement va par défaut
+dans la région préférée du compte. Changer la région d'un service à volume impose une migration qui « will cause
+downtime of your service during that time ». En IaC, un changement de placement est « treated as destructive »
+(`/infrastructure-as-code/reference`). La chaîne acceptée est à relever, pas à choisir : `/deployments/regions` donne
+`europe-west4-drams3a`, un exemple de `/infrastructure-as-code/reference` donne `europe-west4`. Le `plan` ne contrôle
+pas la région du service (CLI 5.42.1) : elle se relève à l'écran.
+
+**Taille : à décider (décision C différée).** Défauts documentés selon le forfait : 0,5 Go (Free, Trial), 5 Go (Hobby),
+50 Go (Pro) (`/volumes/reference`). « Increasing `sizeMB` is planned as a non-destructive resize. »
+(`/infrastructure-as-code/reference`) ; une réduction est traitée comme destructive, et « Down-sizing a volume is not
+currently supported » (`/volumes/reference`). Une valeur déclarée est lue sur Railway, jamais convertie depuis un
+affichage en Go.
+
+#### 11.9.8 Version de la CLI
+
+**Aucune version n'est retenue pour l'installation ni pour l'usage sur Railway** : la décision D n'est pas ratifiée.
+5.42.1 est la version de référence **provisoire de la vérification locale** (décision du 2026-10-30, 17:57). Toute
+conclusion « CLI » de ce guide vaut pour cette seule version, dont le code a été lu, ni compilé ni exécuté. Le guide
+vise une version **exacte**, à décider, mise à jour automatique désactivée.
+
+Changement de version : §5 du rapport `RAILWAY_CONCEPTION_COMPLETUDE.md`, avant tout `plan` avec la nouvelle version.
+
+Documentation courante, à confirmer par l'aide de la version installée : `railway autoupdate status`,
+`railway autoupdate disable` et la variable `RAILWAY_NO_AUTO_UPDATE` (`/cli/autoupdate`) ; `plan --detailed-exit-code`
+« Exit `2` when changes are pending and `0` when none are pending » (`/cli/config`), option présente à 5.42.1 (code
+lu), refusée par `apply`.
 
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
 
@@ -1248,6 +1349,29 @@ Texte du propriétaire, repris tel quel.
 
 **Statut :** D14 reste close au niveau décisionnel. D7 reste ouverte. Aucune création Railway, aucun `plan`, aucun `apply` et aucune dépense ne sont autorisés.
 
+#### Décisions du propriétaire du 2026-10-30, 18:14
+
+Texte du propriétaire, repris tel quel.
+
+> **A : RATIFIÉE** — Séquence F1 → F2, service créé vide manuellement, premier `apply` sous F1, PostgreSQL après ce premier `apply`. R1.0.9 amendé conformément au rapport, avec X1 et X3. STOP si le premier `plan` révèle un changement de source inattendu.
+>
+> **B : RATIFIÉE AVEC AMENDEMENT** — F2 retenu comme état durable. R1.0.6 amendé, R1.0.14 adopté, corrections X2, X3 et X4 intégrées. Le `plan` sans changement reste un critère de réception non démontré. Toute ligne non autorisée, même classée `safe`, entraîne STOP. Si les seules lignes restantes sont les deux `variable.set` des variables littérales, STOP et retour au propriétaire, sans `apply`.
+>
+> **Écart `git ls-remote` : ACCEPTÉ** pour cette passe de lecture seule, sans autorisation générale de changer les canaux d'accès.
+>
+> **Autorisation documentaire : OUI** — Appliquer en une seule passe les corrections approuvées au guide, au document de réception et au protocole, après vérification directe des références publiques Railway. Un seul commit local, limité à ces documents. Ne pas modifier `.railway/railway.ts` (F1 ou F2).
+>
+> Aucune commande Railway, aucun `plan`, `apply`, création de ressource, déploiement, secret, dépense ou push. C, D11, D2 et V1 restent différées. D14 reste close au niveau décisionnel.
+
+**Textes exacts soumis à ratification** (rapport `RAILWAY_RELECTURE_F2.md`, §4 ; le « §1 » et le « §2.3 » cités sont ceux de `RAILWAY_CONCEPTION_COMPLETUDE.md`) :
+
+- **Décision A :** « La séquence du §1 du rapport `RAILWAY_CONCEPTION_COMPLETUDE.md`, corrigée par X1 et X3, est retenue : service `cpl-produit` créé vide à la main, premier `apply` sous F1, PostgreSQL après ce premier `apply`. R1.0.9 est amendé par C1 avec les deux précisions du §2.3. La position du 30 octobre est réexaminée : le comportement de `preserve()` à la création n'est pas établi, il est évité. D7 est tranchée dans ce sens. »
+- **Décision B :** « F2 est adopté comme état durable, tel que compilé dans cette passe, sa chaîne restant à fixer par D11. R1.0.6 amendé et R1.0.14 sont adoptés. Aucune politique de redémarrage ni aucun délai de pré-déploiement n'est saisi dans l'interface en `staging`. X2, X3 et X4 sont intégrées. Le critère « aucune ligne » est un objectif contrôlé au `plan` n° 4, non un résultat acquis. »
+
+**Précision :** la décision D (version de la CLI) n'est **pas** ratifiée pour l'installation : 5.42.1 est la version de référence **provisoire de la vérification locale** (décision du 2026-10-30, 17:57).
+
+**Statut :** D14 close au niveau décisionnel. A et B ratifiées. D7 tranchée par A. D6, D8, création Railway et dépenses non autorisées. C, D11, D2 et V1 différées. F2 n'est pas dans le dépôt : `.railway/railway.ts` reste à l'état F1.
+
 ### 12.2 Décisions et conditions ouvertes (état du 2026-10-30)
 
 Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
@@ -1255,13 +1379,11 @@ Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RA
 1. **Chaîne des autorisations (décision du 2026-10-30, 11:49, §12.1.1)** : autorisation de création de la cible →
    création de la cible → autorisation D6 → premier `plan` ; chaque autorisation indépendante, **aucune accordée
    aujourd'hui** ; cet ordre ne préjuge pas de l'ordre de création de PostgreSQL et du service applicatif (D7).
-   **Autorisation écrite de tout `apply` (D8)** : non accordée. Ordre de création dans l'environnement de test
-   (interface puis premier `apply`, ou `apply` d'abord ; D7) : ouvert jusqu'à résolution de R1.0.9 / §11.9.4, c'est-à-dire après vérification de la sémantique de `preserve()` et du comportement du `plan` (§11.9.4, deux points non établis ; `docs/PROTOCOLE_ESSAI_PRESERVE.md`).
-   Positions du propriétaire (30 octobre 2026, non ratifiées
-   comme décisions formelles, §12.1.1) : **D2 / D6**, séparer l'autorisation du premier `plan` de celle de créer le
-   projet Railway et d'engager des dépenses, aucune autorisation implicite, cette séparation n'en accorde aucune ;
-   **D7**, la décision sur l'ordre de création reste ouverte jusqu'à résolution du point R1.0.9 / §11.9.4 (point 12).
-   **Ouvert.**
+   **Autorisation écrite de tout `apply` (D8)** : non accordée. Ordre de création dans l'environnement de test (D7) :
+   **tranché par la décision A du 2026-10-30 (18:14)**, §12.1.1, §11.9.7 ; aucune création n'est autorisée pour autant.
+   Position du propriétaire (30 octobre 2026, non ratifiée comme décision formelle, §12.1.1) : **D2 / D6**, séparer
+   l'autorisation du premier `plan` de celle de créer le projet Railway et d'engager des dépenses, aucune autorisation
+   implicite, cette séparation n'en accorde aucune. Autorisations : **ouvert.**
 2. **Validation de PostgreSQL 17 hors IaC sur Railway, en attente (D14 close au niveau décisionnel, §12.1.1)** :
    **correspondance index → manifeste `linux/amd64` → PostgreSQL 17 : RATIFIÉE**, confirmée au registre le 2026-10-30
    (§11.9.5, §12.1.1 ; seule `linux/amd64` retenue, `arm64` exclue du périmètre approuvé) ; **référence candidate au
@@ -1274,7 +1396,8 @@ Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RA
    de support ; passe d'adaptation de l'image à PostgreSQL 18 (point 4 de K8) : non préparée, pas d'anticipation
    (D14, point 5) ; version réelle du serveur **à constater** (R1.7).
 3. **Forfait (D2)** : souscription et plafond à confirmer selon le tarif et les ressources ; **registre privé
-   (D11)** à confirmer avec les conditions effectives du forfait.
+   (D11)** à confirmer avec les conditions effectives du forfait. D2 et D11 restent différées ; la chaîne d'image de F2
+   reste **à décider** (D11), et F2 n'est committé qu'après.
 4. **Stockage externe des sauvegardes (D11)** : non sélectionné (fournisseur, chiffrement, durée distante) ;
    activation éventuelle des sauvegardes natives (complément seulement).
 5. **Durées `PI_CONSERVATION_*` (D9)** : décidées par le propriétaire, à récupérer et inscrire ; purge non
@@ -1289,14 +1412,25 @@ Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RA
    Railway, §11.2.1).
 10. **Exposition pendant la réception** (aucune adresse et réception par `railway ssh` seulement, ou adresse
     Railway temporaire) ; **domaine**.
-11. **Pré-déploiement (K12)** : forme d'appel à vérifier en R1.5 ; valeur du délai non fixée.
-12. **R1.0.9 / §11.9.4** : position du propriétaire (30 octobre 2026, non ratifiée comme décision formelle, §12.1.1) :
-    ne pas modifier les exigences avant d'avoir établi le comportement de `preserve()` lors de la création initiale
-    du service. **Ouvert.** Protocole d'essai, documentaire, rien n'est exécuté : `docs/PROTOCOLE_ESSAI_PRESERVE.md`.
+11. **Pré-déploiement (K12)** : forme d'appel à vérifier en R1.5 ; aucun délai en `staging` (décision B), à réexaminer
+    avant la production.
+12. **R1.0.9 / §11.9.4** : R1.0.9 amendé par la décision A du 2026-10-30 (18:14), §12.1.1 ; la position du 30 octobre est
+    réexaminée : le comportement de `preserve()` à la création n'est pas établi, il est **évité**. Reste à constater :
+    présence et non-vacuité des six variables dans l'interface avant le premier déploiement, puis R2. Essais P1 et P2 du
+    protocole : plus requis pour `preserve()`.
 13. **Secrets de `staging`** : propres à `staging`, distincts de ceux de production, sans génération ni saisie
     autorisée (ratifié le 30 octobre 2026, §12.1.1) ; coffre indépendant de Railway et procédure de récupération
     vérifiée de `VIR_DATA_ENCRYPTION_KEY` maintenus, y compris en `staging` (décision du 2026-10-30, 11:49, §12.1.1) ;
     D12 inchangé (point 7).
+14. **Volume et région (décision C, différée)** : localisation de la région du service et taille du volume **à décider**.
+    `region` et `sizeMB` ne sont pas déclarés avant le premier `apply` ; aucune valeur n'est écrite (§11.9.7). Sans cette
+    décision, la création du service vide ne peut pas être autorisée.
+15. **Version de la CLI (décision D, non ratifiée)** : aucune version retenue pour l'installation ni pour l'usage sur
+    Railway ; 5.42.1 reste la référence provisoire de la vérification locale (§11.9.8).
+16. **Vérification V1 (différée)** : référence par empreinte et affichage de l'empreinte exécutée, préalable du contrôle
+    de provenance de R1.7 ; non exécutée, aucune autorisation (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10).
+17. **Critère « `plan` sans changement » (R1.0.14)** : **non démontré** ; objectif contrôlé au `plan` n° 4, non résultat
+    acquis (§11.9.7).
 
 ### 12.3 Consignations antérieures (2026-10-28), pour mémoire
 
@@ -1371,3 +1505,8 @@ Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
   https://railway.com/deploy/postgres , https://railway.com/deploy/postgres-17 ,
   https://railway.com/changelog/2026-09-11-one-click-postgres-major-version-upgrades ,
   https://github.com/railwayapp-templates/postgres-ssl (commit `09ff77d`) ; métadonnées du registre `ghcr.io`
+- texte exact relu le 2026-10-30 (décisions A et B, §11.9.5 à §11.9.8) : https://docs.railway.com/deployments/restart-policy ,
+  https://docs.railway.com/deployments/regions , https://docs.railway.com/volumes/reference ,
+  https://docs.railway.com/infrastructure-as-code/reference , https://docs.railway.com/builds/private-registries ,
+  https://docs.railway.com/services , https://docs.railway.com/deployments/staged-changes ,
+  https://docs.railway.com/cli/config , https://docs.railway.com/cli/autoupdate
