@@ -42,8 +42,13 @@ environnement `staging`, **non créée**. Aucun `plan`, `apply`, `login`, `link`
 
 **Décision D14 du propriétaire (2026-10-30) :** PostgreSQL 17 est la version de référence initiale, sans
 acceptation implicite de PostgreSQL 18 (§12.1.1). Vérification ciblée faite le 2026-10-30 (§11.9.5) : aucun moyen
-documenté de déclarer 17 dans l'IaC ; `.railway/railway.ts` inchangé. **Le premier `plan` reste bloqué** tant que
-le mode de création de PostgreSQL 17 n'est pas établi.
+documenté de déclarer 17 dans l'IaC ; `.railway/railway.ts` inchangé.
+
+Ratification de D14 (2026-10-30, §12.1.1) :
+**D14 : CLOSE AU NIVEAU DÉCISIONNEL — CONFIGURATION POSTGRESQL 17 HORS IaC RETENUE — VALIDATION RAILWAY EN ATTENTE.**
+Cette ratification fixe la méthode ; elle ne prouve aucun fonctionnement sur Railway (points NON VÉRIFIÉ au §11.9.5).
+Elle lève uniquement le blocage décisionnel lié au choix du mode de
+création, pas les autres préconditions du premier `plan`. D6 et D8 restent non accordées ; rien n'est créé.
 
 ## 1. Architecture
 
@@ -239,12 +244,12 @@ documentation l'indique pour les ports cibles.
 
 | Point | Préparé | Fondement / à vérifier |
 |---|---|---|
-| Service | **mode de création de PostgreSQL 17 non établi (D14, §11.9.5)** ; le gabarit de Railway (auteur « Railway Templates ») déclare l'image `postgres-ssl:18` et n'est donc pas utilisable tel quel | gabarit modifié (image, source, commande de démarrage, variables du gabarit) : hors du périmètre du support de Railway (page `/databases`) |
+| Service | **configuration explicite de PostgreSQL 17 hors IaC, retenue (D14 ratifiée le 2026-10-30, §11.9.5, §12.1.1)** ; création future dans l'interface, **non autorisée** ; le gabarit de Railway (auteur « Railway Templates ») déclare l'image `postgres-ssl:18` et n'est donc pas utilisable tel quel | gabarit modifié (image, source, commande de démarrage, variables du gabarit) : hors du périmètre du support de Railway (page `/databases`) ; risque de support **accepté sous réserve**, sans valeur de garantie (§11.9.5) ; fonctionnement sur Railway **NON VÉRIFIÉ** |
 | Exposition | **privée** : ne pas ajouter « Public Access » | les bases sont privées par défaut ; « Public Access » crée un proxy TCP et `DATABASE_PUBLIC_URL` |
-| Liaison | `DATABASE_URL=postgresql+psycopg2://${{Postgres.PGUSER}}:…@${{Postgres.PGHOST}}:…` | variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` du service ; trafic du réseau privé chiffré (WireGuard), un réseau isolé par environnement ; `verifier_service.sh` signale un hôte hors de `*.railway.internal` |
+| Liaison | `DATABASE_URL=postgresql+psycopg2://${{Postgres.PGUSER}}:…@${{Postgres.PGHOST}}:…` | variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` du service (créées à la main hors gabarit : **NON VÉRIFIÉ**, §11.9.5) ; trafic du réseau privé chiffré (WireGuard), un réseau isolé par environnement ; `verifier_service.sh` signale un hôte hors de `*.railway.internal` |
 | Adresses | IPv4 et IPv6 pour les environnements créés après le 2025-10-16 ; IPv6 seul pour les plus anciens | psycopg2 résout les deux ; **à vérifier sur Railway** |
 | Version du serveur | non indiquée par la documentation Railway ; référence 17 (D14, §12.1.1) | **règle K8 (décision du propriétaire du 2026-10-28, §11.2.1)** : version majeure du serveur **égale** à celle de `pg_dump` et `pg_restore` de l'image CPL, pour la production comme pour la cible de restauration ; contrôlée par R1.7 avant toute mise en service, **à vérifier sur Railway** ; toute différence : **STOP**. Valeur de référence retenue (suite de K8, décision du 2026-10-28, 21:52) : **17** ; l'image porte `pg_dump`/`pg_restore` 17 (17.11, Debian trixie), client **épinglé** par le paquet `postgresql-client-17` du Dockerfile (§11.2.1) ; contrôle automatique et bloquant avant toute sauvegarde et toute restauration (`deploy/railway/versions_postgresql.sh`). Faits antérieurs : `pg_dump` refuse un serveur de version majeure supérieure ; et une archive de `pg_dump` 17 **ne se restaure pas** sur un serveur 16 (`SET transaction_timeout` refusé, constaté en conteneur le 2026-10-28 ; restauration annulée en bloc, 0 donnée écrite, verrou conservé) |
-| Persistance | volume propre au service PostgreSQL (gabarit) | sauvegardes : §11.5 |
+| Persistance | volume propre au service PostgreSQL (configuration explicite, §11.9.5) | montage et valeurs par défaut du volume : **NON VÉRIFIÉ** ; sauvegardes : §11.5 |
 
 #### 11.2.1 Décision K8 : égalité des versions majeures PostgreSQL
 
@@ -672,7 +677,7 @@ Page `/infrastructure-as-code`, « Multi-repo projects » et « Ownership rules 
 |---|---|---|
 | `service.cpl-produit` : une réplique, volume sur `/data`, pré-déploiement, `/health`, 8 variables (2 littérales, 6 `preserve()`) | **possédé** dès le premier `apply` | PRÉPARÉ ; NON VÉRIFIÉ sur Railway |
 | `volume.cpl-produit-data`, monté sur `/data` | **possédé** dès le premier `apply` | PRÉPARÉ ; NON VÉRIFIÉ sur Railway |
-| Service PostgreSQL | **non possédé** : non déclaré, laissé tel quel ; D14 (2026-10-30) : référence 17, aucun moyen documenté de la déclarer ; mode de création non établi, décision requise (§11.9.5) | CONFIRMÉ (sémantique) ; compatibilité du partial avec une ressource créée à la main NON VÉRIFIÉE |
+| Service PostgreSQL | **non possédé** : non déclaré, laissé tel quel ; D14 ratifiée (2026-10-30) : référence 17, configuration explicite hors IaC, aucune déclaration (§11.9.5) | DÉCIDÉ (hors IaC) ; CONFIRMÉ (sémantique) ; compatibilité du partial avec une ressource créée à la main NON VÉRIFIÉE |
 | Toute autre ressource de l'environnement (cible de restauration, futur stockage, autres services) | non possédée tant qu'elle n'est pas déclarée | CONFIRMÉ (sémantique) |
 | Adresse générée, domaine, proxy TCP | rien de déclaré (« Generated Railway service domains are not included ») | CONFIRMÉ |
 
@@ -756,13 +761,16 @@ never sealed, into `.railway/railway.ts` ») ; tout identifiant de registre dans
 | Source (image privée) et identifiants du registre | **source omise** : « Omit `source` when `.railway/railway.ts` should manage service settings but not declare a GitHub repository or Docker image ». Le SDK compile alors un service `empty`. À la création d'un service qui n'existe pas encore : service sans source attendu, non documenté. Image et identifiants (forfait Pro) saisis dans l'interface ; registre non décidé | PRÉPARÉ ; NON VÉRIFIÉ |
 | Politique de redémarrage | interface (défaut `On Failure`, 10) | interface |
 | Délai d'arrêt | variable littérale (§11.9.4) | PRÉPARÉ |
-| PostgreSQL privé | **non déclaré** (D14 du 2026-10-30, vérification ci-dessous) ; « Public Access » interdit, contrôlé en R3.2 | DÉCLARATION NON RÉALISÉE ; DÉCISION REQUISE |
+| PostgreSQL privé | **non déclaré**, configuration explicite hors IaC (D14 ratifiée le 2026-10-30, ci-dessous) ; réseau exclusivement privé, aucun domaine public, aucun proxy TCP ; « Public Access » interdit, contrôlé en R3.2 | DÉCIDÉ (méthode, réseau) ; PRÉPARÉ (procédure) ; NON VÉRIFIÉ sur Railway ; NON AUTORISÉ (création) |
 | Version PostgreSQL | règle K8 (§11.2.1) : version majeure du serveur égale à celle de `pg_dump`/`pg_restore` de l'image ; contrôle de réception R1.7 obligatoire ; différence = STOP | décidée ; NON VÉRIFIÉ sur Railway |
 | Domaine public | aucun | — |
 
 Champs présents dans les types du SDK 3.16.0 mais **absents de la documentation**, donc non utilisés :
 `deploy.restartPolicyType`, `restartPolicyMaxRetries`, `drainingSeconds`, `overlapSeconds`,
 `preDeployTimeoutSeconds`, `registryCredentials`, `sleepApplication` ; `backupSchedules` des montages.
+
+**Méthode retenue (ratification de D14, 2026-10-30, §12.1.1) : configuration explicite hors IaC, décrite plus bas.**
+Les options et examens qui suivent, jusqu'à cette description, sont conservés pour mémoire.
 
 **PostgreSQL, deux options (décision du propriétaire du 2026-10-28, 21:52 : B, déclarer ; mise en œuvre
 suspendue, voir après) :**
@@ -800,26 +808,28 @@ celle de K11) :
 Conséquence : la décision du propriétaire est « déclarer » ; sa mise en œuvre est **suspendue** faute de moyen
 établi d'exprimer 17 ; `.railway/railway.ts` est **inchangé** (même empreinte qu'en K11). Une déclaration qui
 produirait une autre version majeure que celle de l'image conduirait à un STOP de R1.7 (K8). Le service
-PostgreSQL reste créé dans l'interface (gabarit), non possédé par le partial ; §11.9.1 à §11.9.4, R1.0.3 et
-R1.0.5 sont donc inchangés.
+PostgreSQL reste créé dans l'interface, non possédé par le partial (à cette date, par le gabarit ; méthode
+désormais retenue : configuration explicite hors IaC, ci-après) ; §11.9.1 à §11.9.4, R1.0.3 et R1.0.5 sont donc
+inchangés.
 
-**Décision D14 du propriétaire (2026-10-28, 22:20) : écart à arbitrer, tranché sur la version par D14 du
-2026-10-30 (ci-après ; le paragraphe suivant est conservé pour mémoire).** D14 : « PostgreSQL déclaré dans le
+**Décision D14 du propriétaire (2026-10-28, 22:20) : écart tranché sur la version par D14 du 2026-10-30, sur le
+mode de création par sa ratification (ci-après ; le paragraphe suivant est conservé pour mémoire).** D14 : « PostgreSQL déclaré dans le
 fichier IaC, sous réserve que sa gestion par le SDK soit confirmée. Version majeure contrôlée lors de la
 réception, sans supposer que le SDK impose PostgreSQL 17. » La réserve n'est pas levée : le seul moyen documenté
 (`postgres()`) n'accepte que la région et le graphe compilé donne l'image `postgres-ssl:18`, alors que le client
 de l'image est épinglé en 17 et que le contrôle automatique refuse toute sauvegarde et toute restauration sur
 versions majeures inégales. Déclarer la ressource produirait donc un serveur incompatible. PostgreSQL **n'est
 pas déclaré** ; aucune déclaration par contournement (image arbitraire, tag non documenté, `database()`).
-Options, **aucune choisie** (décision du propriétaire) :
+Options envisagées à cette date, **aucune choisie alors** ; depuis, la ratification de D14 (§12.1.1) retient la
+configuration explicite hors IaC :
 - **A** — laisser PostgreSQL dans l'interface (forme actuelle du fichier) ;
 - **B** — le déclarer avec l'image du SDK et adapter l'image CPL à 18 par une passe distincte (point 4 de K8) ;
 - attendre une option de version documentée dans le SDK.
 
 Dans tous les cas, la version majeure est contrôlée à la réception (R1.7, relevé automatique).
 
-**Vérification ciblée D14 (2026-10-30) : déclaration en 17 non établie ; cas 4.B ; décision requise.** Décision du
-propriétaire : §12.1.1. Sources relues ce jour ; SDK `railway` 3.16.0 installé depuis le verrou du dépôt et
+**Vérification ciblée D14 (2026-10-30) : aucun moyen documenté de déclarer 17 ; cas 4.B, ratifié par le
+propriétaire.** Décision du propriétaire : §12.1.1. Résultats conservés tels que relevés. Sources relues ce jour ; SDK `railway` 3.16.0 installé depuis le verrou du dépôt et
 TypeScript 5.9.3, dans le bloc-notes puis supprimés ; aucune commande ni connexion Railway, aucun Docker.
 
 | Constat | Résultat | Statut |
@@ -836,42 +846,70 @@ TypeScript 5.9.3, dans le bloc-notes puis supprimés ; aucune commande ni connex
 | Déclaration comme service ordinaire (`service("postgres", { source: image("…:17") })`) | compile `service.postgres` de type `docker-image`, pas une ressource `database` ; chaque élément est documenté, leur usage pour PostgreSQL en IaC ne l'est pas ; exige `POSTGRES_PASSWORD` sans moyen de créer un secret dans le fichier (§11.9.4) ; non retenue | CONFIRMÉ (graphe local) ; NON DOCUMENTÉ |
 
 Conséquence : `.railway/railway.ts` **inchangé**. La déclaration par `database()` n'est pas adoptée : moyen non
-documenté, sans ratification du propriétaire ; elle a été évaluée dans le bloc-notes seulement (types stricts,
+documenté, aucun recours décidé par le propriétaire (cas 4.B ratifié, §12.1.1) ; elle a été évaluée dans le bloc-notes seulement (types stricts,
 contre-épreuve `TS2322`, graphe `service.cpl-produit`, `volume.cpl-produit-data`, `database.postgres`, image
 `postgres-ssl:17`), son diff figure au rapport `RAILWAY_D14_POSTGRESQL17.md`. Ce graphe prouve ce que le **SDK**
 compile, pas ce que Railway créerait.
 
-**Configuration explicite hors IaC : préparée, NON EXÉCUTÉE, voie à ratifier par le propriétaire.** Aucune page
-ne décrit la création d'un PostgreSQL 17 dans l'interface. La voie la plus proche d'une source est celle de
-`/databases/build-a-database-service` (image saisie dans « Source Image », volume, variables) avec l'image de
-Railway en 17 :
+**Configuration explicite hors IaC : méthode ratifiée (D14, 2026-10-30, §12.1.1), procédure préparée, NON
+EXÉCUTÉE.**
 
-1. Dans `cpl-produit-test` / `staging`, seulement après autorisation : créer le service PostgreSQL depuis
-   l'image `ghcr.io/railwayapp-templates/postgres-ssl:17`. Ne jamais utiliser `:latest`, ni déployer le gabarit en
-   18 pour changer ensuite son étiquette : un volume initialisé en 18 ne démarre pas en 17 (`wrapper.sh`).
-2. Volume sur `/var/lib/postgresql/data` (chemin documenté pour l'image PostgreSQL). Variables : `POSTGRES_USER`,
-   `POSTGRES_DB`, `POSTGRES_PASSWORD` (scellée, valeur saisie au moment nécessaire, D7). Valeur de `PGDATA` : non
-   établie (un gabarit tiers utilise `/var/lib/postgresql/data/pgdata`). Les variables `PGHOST`, `PGPORT`, `PGUSER`,
-   `PGPASSWORD`, `PGDATABASE` utilisées par `DATABASE_URL` (§11.2) sont fournies par le gabarit ; à créer à la main
-   hors gabarit : forme exacte **NON VÉRIFIÉE**.
-3. Réseau : **privé** ; ne pas ajouter « Public Access » ; aucun domaine, aucun proxy TCP (R3.2).
-4. Relever au procès-verbal l'image et l'étiquette affichées par le service, puis exécuter R1.7 : l'image déclarée
-   ne prouve rien, seule la version réellement exécutée compte (suite de K8). Majeure différente de celle de
-   `pg_dump`/`pg_restore`, ou relevé impossible : **STOP K8**, aucun alignement automatique.
+| Étiquette | Points |
+|---|---|
+| **DÉCIDÉ** | méthode hors IaC ; version majeure 17 ; image `postgres-ssl` figée par empreinte ; réseau privé |
+| **PRÉPARÉ** | procédure de configuration explicite ci-dessous, à adapter à l'image référencée par empreinte |
+| **NON VÉRIFIÉ** | fonctionnement réel sur Railway ; acceptation par l'interface Railway d'une image référencée par empreinte (`image@sha256:…`) ; variables `PG*` créées à la main ; `PGDATA` ; montage et valeurs par défaut du volume ; compatibilité du partial avec une ressource créée à la main ; revérification de l'empreinte et de `linux/amd64` |
+| **ACCEPTÉ SOUS RÉSERVE** | risque de support Railway : le service PostgreSQL 17 configuré hors du gabarit standard peut ne pas bénéficier du même support ; limitation documentée ici et au §12, sans valeur de garantie de support |
+| **NON AUTORISÉ** | création de ressources, exécution sur Railway |
 
-Limites à accepter ou à refuser par le propriétaire :
-- le support de Railway couvre « the template as Railway ships it » ; une base créée ainsi n'est pas ce gabarit :
-  couverture du support **NON ÉTABLIE** ; le chemin de mise à niveau exige une image officielle en majeure précise,
-  ce que serait `:17` (`/databases/postgresql-major-upgrade`, admissibilité à vérifier dans l'interface) ;
+Aucune page ne décrit la création d'un PostgreSQL 17 dans l'interface. La voie la plus proche d'une source est
+celle de `/databases/build-a-database-service` (image saisie dans « Source Image », volume, variables) avec
+l'image de Railway en 17.
+
+Référence de l'image : `ghcr.io/railwayapp-templates/postgres-ssl`, **figée par empreinte SHA-256** ; l'étiquette
+flottante `:17` **n'est plus la référence**. Empreinte **candidate** :
+`sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e` (index de l'étiquette `:17`, relevée le
+2026-10-30). C'est une référence candidate, non une preuve définitive de l'image qui sera exécutée.
+
+Conditions avant toute création, à confirmer et non confirmées à ce jour : l'empreinte exacte ; l'architecture
+`linux/amd64` ; la prise en charge effective de la référence par empreinte dans Railway. Une condition non
+confirmée : pas de création, retour au propriétaire.
+
+1. Dans `cpl-produit-test` / `staging`, seulement après autorisation : créer le service PostgreSQL dans l'interface
+   depuis l'image désignée par son empreinte confirmée
+   (`ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>`). Ne jamais utiliser `:latest`, ni
+   déployer le gabarit en 18 pour changer ensuite son étiquette : un volume initialisé en 18 ne démarre pas en 17
+   (`wrapper.sh`).
+2. Volume sur `/var/lib/postgresql/data` (chemin documenté pour l'image PostgreSQL ; montage et valeurs par défaut
+   **NON VÉRIFIÉS**). Variables : `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` (scellée, valeur saisie au
+   moment nécessaire, D7). Valeur de `PGDATA` : **NON VÉRIFIÉE** (un gabarit tiers utilise
+   `/var/lib/postgresql/data/pgdata`). Les variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`
+   utilisées par `DATABASE_URL` (§11.2) sont fournies par le gabarit ; à créer à la main hors gabarit : forme exacte
+   **NON VÉRIFIÉE**.
+3. Réseau : **exclusivement privé** ; ne pas ajouter « Public Access » ; aucun domaine public, aucun proxy TCP (R3.2).
+4. Relever au procès-verbal l'image **et l'empreinte** affichées par le service, puis exécuter R1.7, condition
+   **bloquante** de réception : l'image déclarée ne prouve rien, seule la version réellement exécutée vaut preuve
+   (suite de K8). Majeure différente de celle de `pg_dump`/`pg_restore`, ou relevé impossible : **STOP K8**, aucun
+   alignement automatique.
+
+Maintenance : toute mise à jour de sécurité exige une nouvelle empreinte, de nouvelles vérifications et une
+autorisation distincte. Aucun passage implicite à PostgreSQL 18 ; la règle K8 est maintenue.
+
+Limites connues :
+- risque de support **accepté sous réserve** (décision du propriétaire, §12.1.1), sans valeur de garantie : le
+  support de Railway couvre « the template as Railway ships it » ; une base créée ainsi n'est pas ce gabarit et peut
+  ne pas bénéficier du même support ; le chemin de mise à niveau exige une image officielle en majeure précise
+  (`/databases/postgresql-major-upgrade`) : admissibilité d'une image référencée par empreinte **NON VÉRIFIÉE** ;
 - le gabarit tiers `postgres-17` (auteur « Ed Wei's Projects », image Railway `:17`) n'est pas un gabarit de
   Railway : non retenu, cité pour mémoire ;
-- **compatibilité du partial `cpl-produit` avec une ressource créée à la main : NON VÉRIFIÉE** (la sémantique du
-  §11.9.1 la laisse hors du partial ; à lire dans le `plan`) ; reprise ultérieure de cette ressource dans le fichier
-  (adoption ou remplacement) : **NON VÉRIFIÉE**.
+- **compatibilité du partial `cpl-produit` avec une ressource créée à la main : NON VÉRIFIÉE**, non démontrée (la
+  sémantique du §11.9.1 la laisse hors du partial ; à lire dans le `plan`, R1.0.13) ; reprise ultérieure de cette
+  ressource dans le fichier (adoption ou remplacement) : **NON VÉRIFIÉE**.
 
-Point 4 de la décision : **le premier `plan` reste bloqué** tant que le mode de création de PostgreSQL 17 n'est pas
-établi ; D6 n'est pas accordée ; aucune dépense n'est autorisée (D2) ; rien n'a été créé. Image CPL non modifiée
-(point 5). K11, K8b et les tests déjà validés ne sont pas remis en cause.
+Point 4 de la décision : la ratification lève uniquement le blocage décisionnel lié au choix du mode de création ;
+elle ne lève pas les autres préconditions du premier `plan` (§11.9.6, §12.2). D6 et D8 restent non accordées ; aucune
+dépense n'est autorisée (D2) ; rien n'a été créé. Image CPL non modifiée (point 5). K11, K8b et les tests déjà
+validés ne sont pas remis en cause.
 
 #### 11.9.6 `plan` et `apply` futurs (NON EXÉCUTÉS)
 
@@ -895,6 +933,11 @@ y compris dans l'environnement de test, reste soumis à R1.0 et à un accord éc
 environnement et un `plan` déterminés, **non donné** (D8) ; ordre de création conditionnel à la lecture du `plan`
 (D7, sémantique de `preserve()`).
 
+**PostgreSQL et premier `plan` (D7, D14) :** que PostgreSQL soit créé avant ou après le premier `plan` n'est **pas
+décidé**. Si le service PostgreSQL existe au moment du premier `plan`, la grille R1.0 (R1.0.13) exige **aucune
+ligne** (modification, suppression, adoption) concernant ce service, sinon **STOP**. Que le `plan` puisse ou non
+afficher une ressource non possédée : **NON VÉRIFIÉ**.
+
 **Procédure du premier `plan` (D5) — à lire et exécuter par le propriétaire, sur son poste, après autorisation
 D6 ; NON EXÉCUTÉE.** Claude Code ne lance aucune de ces commandes et ne reçoit aucun identifiant Railway
 (ni jeton, ni identifiant de projet ou d'environnement). Formes relues le 2026-10-29 dans la documentation
@@ -903,8 +946,8 @@ D6 ; NON EXÉCUTÉE.** Claude Code ne lance aucune de ces commandes et ne reçoi
 l'assistant avant de poursuivre.
 
 Préalables :
-0. Mode de création de PostgreSQL 17 établi (D14 du 2026-10-30, point 4, §12.1.1) : **non établi à ce jour**, le
-   premier `plan` reste bloqué.
+0. Mode de création de PostgreSQL 17 (D14 du 2026-10-30, point 4, §12.1.1) : choix ratifié, configuration explicite
+   hors IaC ; seul le blocage décisionnel lié à ce choix est levé, les préalables suivants restent à remplir.
 1. D6 donnée par écrit (datée, visant ce commit et cet environnement).
 2. Cible créée par le propriétaire : projet neuf `cpl-produit-test`, environnement `staging` (D3), sans
    rattachement à un projet existant.
@@ -938,10 +981,11 @@ railway config plan                 # valeurs masquées par défaut
 Retour à l'assistant : la sortie de `railway config partials list` et celle de `railway config plan`, collées
 après relecture par le propriétaire, sans aucune valeur secrète. Grille de lecture : R1.0 de
 `docs/RECEPTION_RAILWAY.md` (environnement `staging` du projet `cpl-produit-test` en R1.0.2, propriété en
-R1.0.3, ressources créées, modifiées, supprimées en R1.0.5 à R1.0.7, variables en R1.0.8 et R1.0.9).
+R1.0.3, ressources créées, modifiées, supprimées en R1.0.5 à R1.0.7, variables en R1.0.8 et R1.0.9, service
+PostgreSQL déjà existant en R1.0.13).
 
 Arrêt : **aucun `apply`** (D8). Toute ligne destructive, tout nom de projet modifié (renommage), toute variable
-supprimée : arrêt immédiat et retour à l'assistant.
+supprimée, toute ligne concernant un service PostgreSQL existant : arrêt immédiat et retour à l'assistant.
 
 Suite, seulement après accord écrit D8 visant un `plan` relu :
 
@@ -1045,22 +1089,69 @@ Retenir PostgreSQL 17 comme version de référence initiale, sans accepter impli
 **Critère de clôture de D14 :** disposer d'une définition vérifiable de la ressource PostgreSQL 17, sans création effective de ressource ni dépense.
 Cela ne remet pas en cause K11 (IaC), K8b ni les tests déjà validés. C'est une vérification ciblée de la déclaration PostgreSQL, pas une nouvelle passe générale sur Railway.
 
-État au 2026-10-30 : vérification faite (§11.9.5), **limitation documentée**, configuration explicite hors IaC
-préparée, non exécutée ; `.railway/railway.ts` inchangé ; **D14 non close** : la clôture appartient au propriétaire,
-qui doit ratifier le mode de création. Le premier `plan` reste bloqué ; D6 n'est pas accordée ; aucune dépense
-n'est autorisée (D2).
+État à l'issue de la vérification ciblée du 2026-10-30, avant la ratification ci-après : vérification faite
+(§11.9.5), **limitation documentée**, configuration explicite hors IaC préparée, non exécutée ; `.railway/railway.ts`
+inchangé.
+
+#### Ratification de D14 par le propriétaire (30 octobre 2026)
+
+D14 est ratifiée au niveau décisionnel. La méthode retenue est la configuration explicite d'un service PostgreSQL 17
+**hors Infrastructure as Code (IaC)**.
+
+- Version majeure de référence : **17**.
+- Image : `ghcr.io/railwayapp-templates/postgres-ssl`, **figée par empreinte SHA-256** et non par l'étiquette
+  flottante `:17`.
+- Empreinte candidate : `sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e` (index de
+  l'étiquette `:17`), relevée le 30 octobre 2026.
+- Condition avant toute création : revérifier l'empreinte et la compatibilité `linux/amd64`. **L'empreinte exacte
+  doit être confirmée avant utilisation.**
+- Maintenance : toute mise à jour de sécurité exige une nouvelle empreinte, de nouvelles vérifications et une
+  autorisation distincte.
+- Création future dans l'interface Railway ; service PostgreSQL non possédé par le partial IaC `cpl-produit`.
+- Réseau exclusivement privé ; aucun domaine public, aucun proxy TCP.
+- Aucun passage implicite à PostgreSQL 18 ; maintien de la règle K8 (égalité des versions majeures du serveur, de
+  `pg_dump` et de `pg_restore`).
+
+Cette ratification fixe la méthode. Elle ne constitue pas une preuve de fonctionnement sur Railway.
+
+Décisions complémentaires du propriétaire (30 octobre 2026, 10:44), reprises telles quelles :
+
+| Point | Décision | Conditions |
+|---|---|---|
+| 1. Risque de support Railway | **Accepté sous réserve** | Le service PostgreSQL 17 configuré hors du gabarit standard peut ne pas bénéficier du même support. Cette limitation doit être documentée et ne constitue pas une garantie de support. |
+| 2. Cas 4.B | **Ratifié** | PostgreSQL 17 créé explicitement hors IaC, non possédé par le partial `cpl-produit`. Aucun recours à `database()` non documenté. |
+| 3. Écart de méthode | **Ratifié pour cette vérification uniquement** | Lecture publique de GitHub et du registre GHCR autorisée pour vérifier le code source, les étiquettes, les manifestes et les empreintes. Aucune authentification, modification distante ou création de ressource. |
+
+**Précision sur l'empreinte (propriétaire) :** l'empreinte relevée le 30 octobre reste une **référence candidate**, et
+non une preuve définitive de l'image qui sera exécutée. Avant toute création, confirmer : l'empreinte, l'architecture
+`linux/amd64`, et la **prise en charge effective de la référence par empreinte dans Railway**.
+
+Statut du propriétaire : D14 : décisions complémentaires ratifiées. La configuration reste à valider techniquement
+sur Railway. D6 (plan) et D8 (apply) ne sont toujours pas accordées.
+
+**D14 : CLOSE AU NIVEAU DÉCISIONNEL — CONFIGURATION POSTGRESQL 17 HORS IaC RETENUE — VALIDATION RAILWAY EN ATTENTE.**
+
+- Le cas 4.B est ratifié. L'écart de méthode est ratifié pour la vérification du 30 octobre **uniquement** ; il ne
+  vaut pour aucune autre passe.
+- Critère de clôture initial du 30 octobre (« définition vérifiable de la ressource PostgreSQL 17 ») : **atteint en
+  partie seulement** : la définition est préparée, mais non vérifiable sans Railway (points NON VÉRIFIÉ du §11.9.5).
+- D6 et D8 restent non accordées. La ratification de D14 lève uniquement le blocage décisionnel lié au choix du mode
+  de création ; elle ne lève pas les autres préconditions du premier `plan`.
+- Compatibilité du partial avec une ressource créée à la main : **NON VÉRIFIÉE**. La déclaration de PostgreSQL reste
+  absente de `.railway/railway.ts`. Ordre de création par rapport au premier `plan` : non décidé (D7, §11.9.6).
 
 ### 12.2 Décisions et conditions ouvertes (état du 2026-10-30)
 
 Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
 
-1. **Autorisation du premier `plan` (D6)**, après le point 2, puis **autorisation écrite de tout `apply` (D8)** ; ordre de création
+1. **Autorisation du premier `plan` (D6)**, puis **autorisation écrite de tout `apply` (D8)**, non accordées ; ordre de création
    dans l'environnement de test (interface puis premier `apply`, ou `apply` d'abord) : conditionnel (D7), au vu
    du `plan` et des deux points non établis du §11.9.4.
-2. **Mode de création de PostgreSQL 17 (D14 du 2026-10-30, §12.1.1)** : à ratifier, **préalable au premier `plan`** :
-   configuration explicite hors IaC (§11.9.5), ou déclaration par `database()`, moyen non documenté, ou attente d'une
-   option de version documentée ; passe d'adaptation de l'image à PostgreSQL 18 (point 4 de K8) : non préparée, pas
-   d'anticipation (D14, point 5) ; version réelle du serveur **à constater** (R1.7).
+2. **Validation de PostgreSQL 17 hors IaC sur Railway, en attente (D14 close au niveau décisionnel, §12.1.1)** : avant
+   toute création, confirmer l'empreinte candidate, `linux/amd64` et la prise en charge de la référence par empreinte
+   dans Railway ; points NON VÉRIFIÉ du §11.9.5 ; risque de support **accepté sous réserve**, sans valeur de garantie
+   de support ; passe d'adaptation de l'image à PostgreSQL 18 (point 4 de K8) : non préparée, pas d'anticipation
+   (D14, point 5) ; version réelle du serveur **à constater** (R1.7).
 3. **Forfait (D2)** : souscription et plafond à confirmer selon le tarif et les ressources ; **registre privé
    (D11)** à confirmer avec les conditions effectives du forfait.
 4. **Stockage externe des sauvegardes (D11)** : non sélectionné (fournisseur, chiffrement, durée distante) ;

@@ -28,7 +28,7 @@ enregistrée chez Railway est requise) ; `T` = `/opt/cpl-produit/src/pi/deploy/r
 | R0.2 | Image reconstruite depuis le commit PI retenu (`deploy/railway/preparer_contexte.sh`, `docker build --platform linux/amd64`) | `COMPOSITION.installee` = commits de `deploy/COMPOSITION.env` et commit PI retenu ; `pg_dump --version` et `pg_restore --version` de l'image : version majeure **17** (client épinglé, paquet `postgresql-client-17`, `docs/GUIDE_RAILWAY.md` §11.2.1) |
 | R0.3 | Image transférée dans un registre **privé** | paquet privé, jamais public (GGM) |
 | R0.4 | Secrets générés sur le poste du propriétaire, au moment de la préparation de production (D12 : secrets de production différés ; aucun généré à ce jour) : `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` (32 caractères au moins) ; saisis dans Railway seulement au moment nécessaire, avant un `apply` qui les exige (D7) | jamais écrits dans Git ni un journal ; `VIR_DATA_ENCRYPTION_KEY` conservée dans un coffre indépendant de Railway, avec une procédure de récupération **vérifiée** (D12) |
-| R0.5 | Décisions de K11 et de la suite de K8 (`docs/GUIDE_RAILWAY.md` §11.2.1, §12) : PostgreSQL déclaré (B, décidé le 2026-10-28 à 21:52 ; mise en œuvre suspendue, version 17 non exprimable par un moyen documenté, §11.9.5 ; une déclaration en 18 conduirait à un STOP de R1.7) ; ordre de création décidé (préparation locale → validation → environnement Railway de test, aucune production) ; SDK au dépôt : ajouté le 2026-10-29 (D4, `package.json` et `package-lock.json`, `railway` 3.16.0 ; `docs/GUIDE_RAILWAY.md` §11.9.6). Décisions D1 à D14 du 2026-10-28 (22:20, `docs/GUIDE_RAILWAY.md` §12.1) : cible cadrée (D3) projet neuf `cpl-produit-test`, environnement `staging`, **non créée** ; D14 (décision du 2026-10-30, `docs/GUIDE_RAILWAY.md` §12.1.1 : PostgreSQL 17 version de référence initiale, sans accepter implicitement 18) : **mode de création de PostgreSQL 17 non établi, ratification du propriétaire requise, préalable au premier `plan`** (§11.9.5) ; premier `plan` (D6) et tout `apply` (D8) non autorisés ; aucune dépense autorisée (D2). K8 : décidée le 2026-10-28 ; 17 valeur de référence, client épinglé, contrôle automatique (R1.7) ; version du gabarit relevée en R1.7, sans supposer que le SDK impose 17 (D14) | écrites, datées |
+| R0.5 | Décisions de K11 et de la suite de K8 (`docs/GUIDE_RAILWAY.md` §11.2.1, §12) : PostgreSQL déclaré (B, décidé le 2026-10-28 à 21:52 ; mise en œuvre suspendue, version 17 non exprimable par un moyen documenté, §11.9.5 ; une déclaration en 18 conduirait à un STOP de R1.7) ; ordre de création décidé (préparation locale → validation → environnement Railway de test, aucune production) ; SDK au dépôt : ajouté le 2026-10-29 (D4, `package.json` et `package-lock.json`, `railway` 3.16.0 ; `docs/GUIDE_RAILWAY.md` §11.9.6). Décisions D1 à D14 du 2026-10-28 (22:20, `docs/GUIDE_RAILWAY.md` §12.1) : cible cadrée (D3) projet neuf `cpl-produit-test`, environnement `staging`, **non créée** ; D14 (décision du 2026-10-30, `docs/GUIDE_RAILWAY.md` §12.1.1 : PostgreSQL 17 version de référence initiale, sans accepter implicitement 18) : **D14 : CLOSE AU NIVEAU DÉCISIONNEL — CONFIGURATION POSTGRESQL 17 HORS IaC RETENUE — VALIDATION RAILWAY EN ATTENTE.** (ratification du 2026-10-30, §11.9.5, §12.1.1 : image `postgres-ssl` figée par empreinte, empreinte candidate à confirmer avant toute création ; risque de support accepté sous réserve, sans garantie) ; la ratification lève uniquement le blocage décisionnel lié au choix du mode de création, pas les autres préconditions du premier `plan` ; premier `plan` (D6) et tout `apply` (D8) non autorisés ; aucune dépense autorisée (D2). K8 : décidée le 2026-10-28 ; 17 valeur de référence, client épinglé, contrôle automatique (R1.7) ; image, empreinte et version exécutée relevées en R1.7, sans supposer que le SDK impose 17 (D14) | écrites, datées |
 
 ## R1. Mise en place et mode du fournisseur (avant toute autre étape)
 
@@ -39,7 +39,7 @@ du propriétaire, 2026-10-28** ; `docs/GUIDE_RAILWAY.md` §11.9). Config as Code
   `cpl-produit`, volume `/data`, réplique, pré-déploiement, `/health`, variables non secrètes et `preserve()`)
   passe par le contrôle R1.0 puis `railway config apply`. Restent dans l'interface : source (image privée) et
   identifiants du registre, saisie et scellement des secrets, `DATABASE_URL` composée, `PI_PUBLIC_ORIGIN`,
-  délai du pré-déploiement, politique de redémarrage, PostgreSQL (tant qu'il n'est pas déclaré), adresse
+  délai du pré-déploiement, politique de redémarrage, PostgreSQL (configuration explicite hors IaC, D14), adresse
   générée. Le procès-verbal joint la sortie du `plan`.
 - *Interface* (réglages non couverts, ou si le propriétaire renonce à K11) : saisis à la main, chaque réglage
   de §11.1 relevé au procès-verbal.
@@ -66,12 +66,16 @@ Un seul point en ÉCHEC : **aucun `apply`**.
 | R1.0.10 | Aucune valeur exposée | aucune sortie de `--show-values` ou `--decrypt-variables` jointe ; aucun secret dans le procès-verbal |
 | R1.0.11 | Autorisation | **autorisation explicite et écrite du propriétaire**, datée, visant ce `plan` (commit et environnement) ; un `plan` revu ne vaut pas autorisation |
 | R1.0.12 | Mode d'application | `railway config apply` interactif ; les changements confirmés sont identiques au `plan` relu (sinon refus, retour en R1.0.4) ; ni `--yes`, ni `--json`, ni `--confirm-destructive` ; aucune CI |
+| R1.0.13 | Service PostgreSQL, s'il existe au moment du `plan`, y compris du premier (hors IaC, non possédé, D14 ; création avant ou après le premier `plan` non décidée, D7) | **aucune ligne** (modification, suppression, adoption) concernant ce service, sinon **STOP** ; que le `plan` puisse ou non afficher une ressource non possédée : **NON VÉRIFIÉ** ; compatibilité du partial non démontrée (`docs/GUIDE_RAILWAY.md` §11.9.5, §11.9.6) |
 
 Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant tout déploiement.
 
-1. Projet Railway ; service PostgreSQL du projet, créé selon le mode ratifié par le propriétaire (D14,
-   `docs/GUIDE_RAILWAY.md` §11.9.5 : configuration explicite hors IaC préparée ; gabarit de Railway en `:18` exclu
-   sans décision). **Ne pas ajouter « Public Access »** (proxy TCP public) à PostgreSQL.
+1. Projet Railway ; service PostgreSQL du projet, créé dans l'interface selon le mode ratifié par le propriétaire
+   (D14, `docs/GUIDE_RAILWAY.md` §11.9.5 : configuration explicite hors IaC, non possédée par le partial ; image
+   `postgres-ssl` désignée par son empreinte, confirmée avant création avec `linux/amd64` et sa prise en charge par
+   Railway ; gabarit de Railway en `:18` exclu sans décision). Création **non autorisée** à ce jour. **Ne pas ajouter
+   « Public Access »** (proxy TCP public) à PostgreSQL : réseau exclusivement privé. La numérotation de cette liste
+   ne fixe pas l'ordre de création par rapport au premier `plan`, **non décidé** (D7, R1.0.13).
 2. Service `cpl-produit` depuis l'image privée, une réplique ; volume monté sur `/data`.
 3. Réglages et variables : `docs/GUIDE_RAILWAY.md` §11 et `deploy/railway/variables.exemple`, dont
    `VIR_PROVIDER_MODE=real`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15`, `DATABASE_URL` composée en
@@ -128,9 +132,12 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
      **sur Railway** : `ssh bash -c 'psql "${DATABASE_URL/+psycopg2/}" -Atc "show server_version"'` ; version
      de `pg_dump` et de `pg_restore` **de l'image déployée** : `ssh pg_dump --version` et
      `ssh pg_restore --version` ; version majeure = premier nombre ;
-   - **relevé de la configuration (D14)** : image et étiquette affichées par le service PostgreSQL, et mode de
-     création, au procès-verbal. Une image déclarée en 17 ne remplace pas ce contrôle : seule la version réellement
-     exécutée vaut preuve. Aucune valeur n'est codée dans le contrôle automatique (égalité des majeures, K8).
+   - **relevé de la configuration (D14)** : image **et empreinte** affichées par le service PostgreSQL, et mode de
+     création, au procès-verbal (l'étiquette `:17` n'est plus la référence). Conduite à tenir si l'empreinte n'est
+     pas affichée ou diffère de celle confirmée avant création : **non décidée**, à soumettre au propriétaire. Une
+     image déclarée en 17 ne remplace pas ce contrôle : R1.7 reste une condition **bloquante** de réception, seule la
+     version réellement exécutée vaut preuve. Aucune valeur n'est codée dans le contrôle automatique (égalité des
+     majeures, K8).
 
    Les trois versions majeures sont égales → **RÉUSSI**. Toute différence, ou un relevé impossible (code 5 du
    relevé automatique) → **ÉCHEC avec STOP**, quel que soit le relevé qui la constate : aucune mise en service,
@@ -170,7 +177,7 @@ documenté par Railway ; `taches.sh` abandonne les privilèges dans tous les cas
 | # | Contrôle | Attendu |
 |---|---|---|
 | R3.1 | Ports d'écoute dans le conteneur (`ssh cat /proc/net/tcp /proc/net/tcp6`) | VIR (8001) et PGDR (8002) sur 127.0.0.1 seulement ; PI sur `0.0.0.0:$PORT` |
-| R3.2 | PostgreSQL : réglages réseau du service, quel que soit son mode de création (gabarit, configuration explicite hors IaC, D14) | aucun « Public Access », aucun domaine, aucun proxy TCP |
+| R3.2 | PostgreSQL : réglages réseau du service (configuration explicite hors IaC, D14 ; réseau exclusivement privé) | aucun « Public Access », aucun domaine, aucun proxy TCP |
 | R3.3 | Service applicatif : réglages réseau | aucun domaine tant que l'exposition n'est pas décidée ; aucun proxy TCP |
 
 ## R4. Comptes et parcours sans fournisseur réel
