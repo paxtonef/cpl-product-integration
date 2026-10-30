@@ -858,7 +858,7 @@ EXÉCUTÉE.**
 |---|---|
 | **DÉCIDÉ** | méthode hors IaC ; version majeure 17 ; image `postgres-ssl` figée par empreinte ; réseau privé |
 | **PRÉPARÉ** | procédure de configuration explicite ci-dessous, à adapter à l'image référencée par empreinte |
-| **NON VÉRIFIÉ** | fonctionnement réel sur Railway ; acceptation par l'interface Railway d'une image référencée par empreinte (`image@sha256:…`) ; variables `PG*` créées à la main ; `PGDATA` ; montage et valeurs par défaut du volume ; compatibilité du partial avec une ressource créée à la main ; revérification de l'empreinte et de `linux/amd64` |
+| **NON VÉRIFIÉ** | fonctionnement réel sur Railway ; acceptation par l'interface Railway d'une image référencée par empreinte (`image@sha256:…`) ; affichage par Railway de l'empreinte de l'image exécutée ; variables `PG*` créées à la main ; `PGDATA` ; montage et valeurs par défaut du volume ; compatibilité du partial avec une ressource créée à la main ; confirmation de l'empreinte (correspondance au registre établie, ci-dessous) |
 | **ACCEPTÉ SOUS RÉSERVE** | risque de support Railway : le service PostgreSQL 17 configuré hors du gabarit standard peut ne pas bénéficier du même support ; limitation documentée ici et au §12, sans valeur de garantie de support |
 | **NON AUTORISÉ** | création de ressources, exécution sur Railway |
 
@@ -872,8 +872,34 @@ flottante `:17` **n'est plus la référence**. Empreinte **candidate** :
 2026-10-30). C'est une référence candidate, non une preuve définitive de l'image qui sera exécutée.
 
 Conditions avant toute création, à confirmer et non confirmées à ce jour : l'empreinte exacte ; l'architecture
-`linux/amd64` ; la prise en charge effective de la référence par empreinte dans Railway. Une condition non
-confirmée : pas de création, retour au propriétaire.
+`linux/amd64` ; la prise en charge effective de la référence par empreinte dans Railway ; l'affichage par Railway de
+l'empreinte de l'image exécutée (**NON VÉRIFIÉ** ; sans lui, le contrôle de provenance de R1.7 échouerait
+systématiquement, STOP non levé pour cette raison). Une condition non confirmée : pas de création, retour au
+propriétaire.
+
+**Correspondance des empreintes au registre (2026-10-30, 10:13 à 10:15 UTC) : preuve technique candidate à la
+réception.** Lecture anonyme de l'API publique de `ghcr.io` (jeton de lecture anonyme ; index, manifeste, blob de
+configuration ; aucune couche, aucun client de conteneurs), autorisée pour cette passe par le propriétaire ; chaque
+empreinte recalculée en SHA-256 sur les octets reçus est égale à la valeur demandée.
+
+| Maillon | Valeur | Statut |
+|---|---|---|
+| Index OCI multiarchitecture (`application/vnd.oci.image.index.v1+json`), candidat ; `:17` et `:17.11` y pointaient à la lecture | `sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e` | CONFIRMÉ (registre) |
+| Manifeste `linux/amd64` référencé par cet index (seule entrée de cette plateforme) | `sha256:577cdc1eaefeaed71abe813ed915c153402175f6d465987cba309c44a4ba6d46` | CONFIRMÉ (registre) |
+| Blob de configuration de ce manifeste | `sha256:5c27255094a1812556a2f75e47c452644df49a02ce555adb2a3de994467b6577` | CONFIRMÉ (registre) |
+| Image PostgreSQL de majeure 17 **déclarée** : `PG_MAJOR=17`, `PG_VERSION=17.11-1.pgdg13+2`, `amd64`/`linux`, créée le 2026-10-23T22:32:35Z, chemin binaire `/usr/lib/postgresql/17/bin` | configuration ci-dessus | CONFIRMÉ (métadonnées) ; image non exécutée |
+| Source : `org.opencontainers.image.revision` = `09ff77dca25f9af407827b9f27c7de9c5c660790` ; à cette révision, `Dockerfile.17` déclare `POSTGRES_VERSION=17`, base `postgres:17-trixie` | dépôt `railwayapp-templates/postgres-ssl` | CONFIRMÉ (source) ; lien par l'étiquette de l'image, non par reconstruction |
+
+Index approuvé → manifeste `linux/amd64` → image PostgreSQL 17 : **correspondance établie au registre**. Pour le
+contrôle de provenance de R1.7, seules ces deux empreintes (index, ou manifeste `linux/amd64`) sont reliées à la
+référence ; l'autre manifeste de l'index (`arm64`) ne relève pas de cette chaîne. L'empreinte de référence reste
+**candidate**, inchangée. Un serveur de registre résout `nom@sha256:…` (constaté) ; cela ne démontre **rien** de
+l'interface Railway : prise en charge de cette référence **NON VÉRIFIÉE**. La version réellement exécutée reste à
+constater (R1.7, K8).
+
+Effet de la reconstruction de l'image : `Dockerfile.17` indique que les étiquettes sont reconstruites chaque jour, le
+README chaque semaine ; `:17` et `:17.11` sont donc mobiles, y compris entre deux relevés. Conservation par le registre
+d'un index qui n'est plus étiqueté : **NON VÉRIFIÉE**.
 
 1. Dans `cpl-produit-test` / `staging`, seulement après autorisation : créer le service PostgreSQL dans l'interface
    depuis l'image désignée par son empreinte confirmée
@@ -890,7 +916,9 @@ confirmée : pas de création, retour au propriétaire.
 4. Relever au procès-verbal l'image **et l'empreinte** affichées par le service, puis exécuter R1.7, condition
    **bloquante** de réception : l'image déclarée ne prouve rien, seule la version réellement exécutée vaut preuve
    (suite de K8). Majeure différente de celle de `pg_dump`/`pg_restore`, ou relevé impossible : **STOP K8**, aucun
-   alignement automatique.
+   alignement automatique. Empreinte exécutée absente, différente ou non reliée de manière vérifiable à la référence
+   approuvée : **STOP de provenance** (R1.7, entrée distincte, décision du propriétaire du 2026-10-30), que K8 ne
+   compense pas.
 
 Maintenance : toute mise à jour de sécurité exige une nouvelle empreinte, de nouvelles vérifications et une
 autorisation distincte. Aucun passage implicite à PostgreSQL 18 ; la règle K8 est maintenue.
@@ -937,6 +965,22 @@ environnement et un `plan` déterminés, **non donné** (D8) ; ordre de créatio
 décidé**. Si le service PostgreSQL existe au moment du premier `plan`, la grille R1.0 (R1.0.13) exige **aucune
 ligne** (modification, suppression, adoption) concernant ce service, sinon **STOP**. Que le `plan` puisse ou non
 afficher une ressource non possédée : **NON VÉRIFIÉ**.
+
+**Constats sur R1.0.9 et D7 (2026-10-30), sans décision ; D7 reste ouverte.** R1.0 est un contrôle préalable à
+`apply` (CONFIRMÉ, texte de R1.0) : R1.0.9 ne pose aucune condition à la **génération** d'un `plan`, mais un `plan`
+qui montrerait une des six variables `preserve()` absente est en ÉCHEC et n'ouvre aucun `apply`. La dépendance vise
+ces six variables **sur le service `cpl-produit`**, non le service PostgreSQL : `.railway/railway.ts` ne référence
+PostgreSQL que dans un commentaire, et son graphe compilé hors CLI ne contient que `service.cpl-produit` et
+`volume.cpl-produit-data` (CONFIRMÉ, §11.9.2). PostgreSQL n'intervient qu'indirectement, parce qu'une `DATABASE_URL`
+utilisable se compose de ses variables (DÉDUIT). Que `plan` s'exécute sans ces variables, et ce qu'il fait de
+`preserve()`, reste **NON VÉRIFIÉ** (§11.9.4, point 2, qui admet une erreur).
+
+Écart constaté : §11.9.4 admet que les variables existent avant le premier `apply` **ou** que le `plan` montre
+explicitement leur sort ; R1.0.9 n'exige que leur présence. Or le fichier crée `service.cpl-produit` au premier
+`apply` s'il n'existe pas encore (R1.0.5), alors qu'une variable ne peut être posée que sur un service existant
+(DÉDUIT) : à lettre constante, R1.0.9 implique un service `cpl-produit` créé dans l'interface avant le premier
+`apply`. Effet de ce premier `apply` sur un service créé à la main : **NON VÉRIFIÉ**. Écart soumis au propriétaire,
+R1.0.9 inchangé.
 
 **Procédure du premier `plan` (D5) — à lire et exécuter par le propriétaire, sur son poste, après autorisation
 D6 ; NON EXÉCUTÉE.** Claude Code ne lance aucune de ces commandes et ne reçoit aucun identifiant Railway
@@ -1009,8 +1053,8 @@ automatique », et le flux exige un jeton de projet (`RAILWAY_TOKEN`), qui n'est
 `.github/workflows/`.
 
 Contrôles de réception encore nécessaires : R1.0 (nouveau), R1.3 (aucune commande de démarrage), R1.5 (forme
-du pré-déploiement, K12), R1.6 (`real`), R1.7 (égalité des versions majeures PostgreSQL, K8), R3.2
-(PostgreSQL privé).
+du pré-déploiement, K12), R1.6 (`real`), R1.7 (égalité des versions majeures PostgreSQL, K8 ; provenance de
+l'image, entrée distincte), R3.2 (PostgreSQL privé).
 
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
 
@@ -1148,8 +1192,9 @@ Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RA
    dans l'environnement de test (interface puis premier `apply`, ou `apply` d'abord) : conditionnel (D7), au vu
    du `plan` et des deux points non établis du §11.9.4.
 2. **Validation de PostgreSQL 17 hors IaC sur Railway, en attente (D14 close au niveau décisionnel, §12.1.1)** : avant
-   toute création, confirmer l'empreinte candidate, `linux/amd64` et la prise en charge de la référence par empreinte
-   dans Railway ; points NON VÉRIFIÉ du §11.9.5 ; risque de support **accepté sous réserve**, sans valeur de garantie
+   toute création, confirmer l'empreinte candidate, `linux/amd64` (correspondance au registre établie le 2026-10-30,
+   §11.9.5, preuve candidate), la prise en charge de la référence par empreinte dans Railway et l'affichage de
+   l'empreinte exécutée (R1.7, provenance) ; points NON VÉRIFIÉ du §11.9.5 ; risque de support **accepté sous réserve**, sans valeur de garantie
    de support ; passe d'adaptation de l'image à PostgreSQL 18 (point 4 de K8) : non préparée, pas d'anticipation
    (D14, point 5) ; version réelle du serveur **à constater** (R1.7).
 3. **Forfait (D2)** : souscription et plafond à confirmer selon le tarif et les ressources ; **registre privé

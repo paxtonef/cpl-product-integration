@@ -72,8 +72,9 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
 
 1. Projet Railway ; service PostgreSQL du projet, créé dans l'interface selon le mode ratifié par le propriétaire
    (D14, `docs/GUIDE_RAILWAY.md` §11.9.5 : configuration explicite hors IaC, non possédée par le partial ; image
-   `postgres-ssl` désignée par son empreinte, confirmée avant création avec `linux/amd64` et sa prise en charge par
-   Railway ; gabarit de Railway en `:18` exclu sans décision). Création **non autorisée** à ce jour. **Ne pas ajouter
+   `postgres-ssl` désignée par son empreinte, confirmée avant création avec `linux/amd64`, sa prise en charge par
+   Railway et l'affichage par Railway de l'empreinte exécutée, préalable du contrôle de provenance de R1.7 ; gabarit de
+   Railway en `:18` exclu sans décision). Création **non autorisée** à ce jour. **Ne pas ajouter
    « Public Access »** (proxy TCP public) à PostgreSQL : réseau exclusivement privé. La numérotation de cette liste
    ne fixe pas l'ordre de création par rapport au premier `plan`, **non décidé** (D7, R1.0.13).
 2. Service `cpl-produit` depuis l'image privée, une réplique ; volume monté sur `/data`.
@@ -118,7 +119,7 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
    « Démarrage refusé : VIR_PROVIDER_MODE … », code 2, garde K1) : un service démarré dans ce cas est un
    **ÉCHEC** de la garde, à relever au procès-verbal.
 7. **Versions PostgreSQL, règle K8** (décision du propriétaire du 2026-10-28, `docs/GUIDE_RAILWAY.md`
-   §11.2.1), avant toute mise en service :
+   §11.2.1), **et provenance de l'image PostgreSQL** (entrée distincte, ci-après), avant toute mise en service :
    - **relevé automatique, contrôle de référence** (suite de K8, `docs/GUIDE_RAILWAY.md` §11.2.1) :
      `ssh bash /opt/cpl-produit/src/pi/deploy/railway/versions_postgresql.sh` → code 0 et la ligne
      `Versions majeures PostgreSQL égales (serveur N, pg_dump N, pg_restore N) : règle K8 … satisfaite.` ; le même
@@ -133,13 +134,26 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
      de `pg_dump` et de `pg_restore` **de l'image déployée** : `ssh pg_dump --version` et
      `ssh pg_restore --version` ; version majeure = premier nombre ;
    - **relevé de la configuration (D14)** : image **et empreinte** affichées par le service PostgreSQL, et mode de
-     création, au procès-verbal (l'étiquette `:17` n'est plus la référence). Conduite à tenir si l'empreinte n'est
-     pas affichée ou diffère de celle confirmée avant création : **non décidée**, à soumettre au propriétaire. Une
-     image déclarée en 17 ne remplace pas ce contrôle : R1.7 reste une condition **bloquante** de réception, seule la
-     version réellement exécutée vaut preuve. Aucune valeur n'est codée dans le contrôle automatique (égalité des
-     majeures, K8).
+     création, au procès-verbal (l'étiquette `:17` n'est plus la référence). Une image déclarée en 17 ne remplace pas
+     le contrôle K8 : R1.7 reste une condition **bloquante** de réception, seule la version réellement exécutée vaut
+     preuve. Aucune valeur n'est codée dans le contrôle automatique (égalité des majeures, K8) ;
+   - **contrôle de provenance de l'image (entrée distincte du contrôle K8 ; décision du propriétaire du 2026-10-30 :
+     STOP, sans dérogation automatique)** : l'empreinte de l'image PostgreSQL exécutée, relevée ci-dessus, est comparée
+     à la référence approuvée. Correspondance préparée et valeurs : `docs/GUIDE_RAILWAY.md` §11.9.5 (preuve technique
+     **candidate**, à confirmer avant création). Une empreinte de manifeste différente de l'empreinte d'index n'est
+     pas, à elle seule, un échec si leur correspondance est démontrée.
 
-   Les trois versions majeures sont égales → **RÉUSSI**. Toute différence, ou un relevé impossible (code 5 du
+     Empreinte **non disponible**, **ne correspondant pas** à la référence approuvée, ou **ne pouvant être reliée de
+     manière vérifiable** à cette référence → **ÉCHEC DE PROVENANCE avec STOP** : aucune mise en service ; aucune
+     substitution automatique d'image ; aucun passage à une autre version ; aucun contournement du contrôle K8 ; retour
+     au propriétaire avec les éléments observés. **La réussite de K8 ne compense pas un échec de provenance**, et
+     inversement.
+
+     Que Railway affiche l'empreinte de l'image exécutée : **NON VÉRIFIÉ**, précondition à confirmer avant création. Si
+     Railway ne l'affiche pas, ce contrôle échoue systématiquement (STOP) ; ce STOP n'est pas levé pour cette raison.
+
+   Contrôle K8 : les trois versions majeures sont égales → **RÉUSSI** (R1.7 exige en outre le contrôle de provenance
+   réussi). Toute différence, ou un relevé impossible (code 5 du
    relevé automatique) → **ÉCHEC avec STOP**, quel que soit le relevé qui la constate : aucune mise en service,
    aucune validation de R6, de R7 ni des sauvegardes ; aucun alignement automatique ni changement de version
    sans validation du propriétaire. Valeur de référence retenue (décision du 2026-10-28, 21:52) : **17** ; la
@@ -254,5 +268,6 @@ le propriétaire** ; constater adresse, TLS, réponse et quota ; aucune donnée 
   propriétaire ; retirer l'adresse publique si elle n'était attribuée que pour R9.
 - Procès-verbal : chaque étape, son statut, ses sorties ; liste des BLOQUANTS restants.
 - **L'ouverture aux conducteurs reste interdite** tant que restent : fournisseur VIR réel (R8), durées de
-  conservation, sauvegarde externe vérifiée (R6, R7), versions PostgreSQL conformes (R1.7, K8), et les autres
+  conservation, sauvegarde externe vérifiée (R6, R7), versions PostgreSQL conformes (R1.7, K8), provenance de
+  l'image PostgreSQL vérifiée (R1.7), et les autres
   conditions de `docs/GUIDE_RAILWAY.md` §12.
