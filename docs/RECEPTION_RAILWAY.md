@@ -28,7 +28,7 @@ enregistrée chez Railway est requise) ; `T` = `/opt/cpl-produit/src/pi/deploy/r
 | R0.2 | Image reconstruite depuis le commit PI retenu (`deploy/railway/preparer_contexte.sh`, `docker build --platform linux/amd64`) | `COMPOSITION.installee` = commits de `deploy/COMPOSITION.env` et commit PI retenu ; `pg_dump --version` et `pg_restore --version` de l'image : version majeure **17** (client épinglé, paquet `postgresql-client-17`, `docs/GUIDE_RAILWAY.md` §11.2.1) |
 | R0.3 | Image transférée dans un registre **privé** | paquet privé, jamais public (GGM) |
 | R0.4 | Secrets générés sur le poste du propriétaire, au moment de la préparation de production (D12 : secrets de production différés ; aucun généré à ce jour) : `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET` (32 caractères au moins) ; saisis dans Railway seulement au moment nécessaire, avant un `apply` qui les exige (D7) | jamais écrits dans Git ni un journal ; `VIR_DATA_ENCRYPTION_KEY` conservée dans un coffre indépendant de Railway, avec une procédure de récupération **vérifiée** (D12) |
-| R0.5 | Décisions de K11 et de la suite de K8 (`docs/GUIDE_RAILWAY.md` §11.2.1, §12) : PostgreSQL déclaré (B, décidé le 2026-10-28 à 21:52 ; mise en œuvre suspendue, version 17 non exprimable, §11.9.5 ; une déclaration en 18 conduirait à un STOP de R1.7) ; ordre de création décidé (préparation locale → validation → environnement Railway de test, aucune production) ; SDK au dépôt : ajouté le 2026-10-29 (D4, `package.json` et `package-lock.json`, `railway` 3.16.0 ; `docs/GUIDE_RAILWAY.md` §11.9.6). Décisions D1 à D14 du 2026-10-28 (22:20, `docs/GUIDE_RAILWAY.md` §12.1) : cible cadrée (D3) projet neuf `cpl-produit-test`, environnement `staging`, **non créée** ; D14 (PostgreSQL déclaré sous réserve) : ÉCART À ARBITRER (§11.9.5) ; premier `plan` (D6) et tout `apply` (D8) non autorisés. K8 : décidée le 2026-10-28 ; 17 valeur de référence, client épinglé, contrôle automatique (R1.7) ; version du gabarit relevée en R1.7, sans supposer que le SDK impose 17 (D14) | écrites, datées |
+| R0.5 | Décisions de K11 et de la suite de K8 (`docs/GUIDE_RAILWAY.md` §11.2.1, §12) : PostgreSQL déclaré (B, décidé le 2026-10-28 à 21:52 ; mise en œuvre suspendue, version 17 non exprimable par un moyen documenté, §11.9.5 ; une déclaration en 18 conduirait à un STOP de R1.7) ; ordre de création décidé (préparation locale → validation → environnement Railway de test, aucune production) ; SDK au dépôt : ajouté le 2026-10-29 (D4, `package.json` et `package-lock.json`, `railway` 3.16.0 ; `docs/GUIDE_RAILWAY.md` §11.9.6). Décisions D1 à D14 du 2026-10-28 (22:20, `docs/GUIDE_RAILWAY.md` §12.1) : cible cadrée (D3) projet neuf `cpl-produit-test`, environnement `staging`, **non créée** ; D14 (décision du 2026-10-30, `docs/GUIDE_RAILWAY.md` §12.1.1 : PostgreSQL 17 version de référence initiale, sans accepter implicitement 18) : **mode de création de PostgreSQL 17 non établi, ratification du propriétaire requise, préalable au premier `plan`** (§11.9.5) ; premier `plan` (D6) et tout `apply` (D8) non autorisés ; aucune dépense autorisée (D2). K8 : décidée le 2026-10-28 ; 17 valeur de référence, client épinglé, contrôle automatique (R1.7) ; version du gabarit relevée en R1.7, sans supposer que le SDK impose 17 (D14) | écrites, datées |
 
 ## R1. Mise en place et mode du fournisseur (avant toute autre étape)
 
@@ -69,8 +69,9 @@ Un seul point en ÉCHEC : **aucun `apply`**.
 
 Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant tout déploiement.
 
-1. Projet Railway ; service PostgreSQL du projet (gabarit maintenu par Railway). **Ne pas ajouter « Public
-   Access »** (proxy TCP public) à PostgreSQL.
+1. Projet Railway ; service PostgreSQL du projet, créé selon le mode ratifié par le propriétaire (D14,
+   `docs/GUIDE_RAILWAY.md` §11.9.5 : configuration explicite hors IaC préparée ; gabarit de Railway en `:18` exclu
+   sans décision). **Ne pas ajouter « Public Access »** (proxy TCP public) à PostgreSQL.
 2. Service `cpl-produit` depuis l'image privée, une réplique ; volume monté sur `/data`.
 3. Réglages et variables : `docs/GUIDE_RAILWAY.md` §11 et `deploy/railway/variables.exemple`, dont
    `VIR_PROVIDER_MODE=real`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15`, `DATABASE_URL` composée en
@@ -126,7 +127,10 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
    - **relevé manuel, recours** (si le script ne peut être lancé, ou pour confirmer) : version du serveur
      **sur Railway** : `ssh bash -c 'psql "${DATABASE_URL/+psycopg2/}" -Atc "show server_version"'` ; version
      de `pg_dump` et de `pg_restore` **de l'image déployée** : `ssh pg_dump --version` et
-     `ssh pg_restore --version` ; version majeure = premier nombre.
+     `ssh pg_restore --version` ; version majeure = premier nombre ;
+   - **relevé de la configuration (D14)** : image et étiquette affichées par le service PostgreSQL, et mode de
+     création, au procès-verbal. Une image déclarée en 17 ne remplace pas ce contrôle : seule la version réellement
+     exécutée vaut preuve. Aucune valeur n'est codée dans le contrôle automatique (égalité des majeures, K8).
 
    Les trois versions majeures sont égales → **RÉUSSI**. Toute différence, ou un relevé impossible (code 5 du
    relevé automatique) → **ÉCHEC avec STOP**, quel que soit le relevé qui la constate : aucune mise en service,
@@ -166,7 +170,7 @@ documenté par Railway ; `taches.sh` abandonne les privilèges dans tous les cas
 | # | Contrôle | Attendu |
 |---|---|---|
 | R3.1 | Ports d'écoute dans le conteneur (`ssh cat /proc/net/tcp /proc/net/tcp6`) | VIR (8001) et PGDR (8002) sur 127.0.0.1 seulement ; PI sur `0.0.0.0:$PORT` |
-| R3.2 | PostgreSQL : réglages réseau du service | aucun « Public Access », aucun domaine |
+| R3.2 | PostgreSQL : réglages réseau du service, quel que soit son mode de création (gabarit, configuration explicite hors IaC, D14) | aucun « Public Access », aucun domaine, aucun proxy TCP |
 | R3.3 | Service applicatif : réglages réseau | aucun domaine tant que l'exposition n'est pas décidée ; aucun proxy TCP |
 
 ## R4. Comptes et parcours sans fournisseur réel
