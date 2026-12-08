@@ -1116,6 +1116,7 @@ D11**, et sa chaîne d'image reste **à décider** (chemin complet, domaine du r
 
 | # | Étape | Fichier | Attendu |
 |---|---|---|---|
+| 0 | Vérification V1 (ratifiée le 2026-12-08, 17:59, §12.1.1), **avant la création de la cible**, sur autorisation spécifique : projet jetable neuf, distinct des trois projets existants, sous le forfait Hobby existant ; un service sur `ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>` (index ou manifeste `linux/amd64` ratifiés), volume monté sur `/var/lib/postgresql/data`, variables factices `PGDATA=/var/lib/postgresql/data/pgdata` et `POSTGRES_PASSWORD`, région `europe-west4-drams3a` ; sans IaC, `link`, `plan` ni `apply` ; un déploiement jetable ; plafond 1 USD, 24 heures au plus ; retrait du seul projet jetable (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10) | — | les quatre relevés de V1 ; aucun essai autorisé à ce jour |
 | 1 | Service `cpl-produit` créé **vide** à la main (« `Empty Service` »), région **à décider** (décision C différée) ; changement préparé validé | — | aucune source, aucune variable, aucun domaine |
 | 2 | `plan` n° 1 | F1 | aucune ligne `Create service cpl-produit` ; création du volume ; réglages ; les deux littérales. **STOP si ce `plan` révèle un changement de source inattendu** (décision A) |
 | 3 | `apply` n° 1, sur accord D8 | F1 | `partials list` : les deux ressources ; champ de démarrage vide |
@@ -1392,6 +1393,36 @@ Texte du propriétaire, repris tel quel.
 
 **Statut :** une autorisation de la même heure, limitée à une passe documentaire, permet de corriger le seul commentaire C5 de `.railway/railway.ts`, sans modifier le code exécutable. F2 n'est toujours pas dans le dépôt. Aucune commande Railway, aucun `plan`, `apply`, création, déploiement, secret, dépense ou push. C, D11, D2, D et V1 restent différées.
 
+#### Ratification de V1 par le propriétaire (2026-12-08, 17:59, Europe/Rome)
+
+**V1 ratifiée le 2026-12-08 à 17:59 (Europe/Rome). D2, D, C et D11 restent des choix de principe non ratifiés.**
+Texte ratifié, repris tel quel :
+
+> « Un essai jetable sera réalisé avant la création de la cible, sous autorisation spécifique, sur le compte existant
+> et sous le forfait Hobby. Il a lieu dans un projet neuf, distinct de `cooperative-essence`, `timenative-backend` et
+> `reliable-vitality`, qui ne sont ni modifiés ni supprimés. Aucun essai n'est actuellement autorisé. »
+
+**Rang de V1 : avant la création de la cible** (§11.9.7, étape 0).
+
+Forme de l'objet, qui remplace la forme « sans volume » : image
+`ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>`, un seul service (seules références admises :
+l'index ou le manifeste `linux/amd64` ratifiés, §11.9.5) ; un volume monté sur `/var/lib/postgresql/data` ; deux
+variables factices non secrètes, `PGDATA=/var/lib/postgresql/data/pgdata` et `POSTGRES_PASSWORD` ; région
+`europe-west4-drams3a` (EU West Metal, Amsterdam) ; sans IaC, sans `link`, `plan` ni `apply` ; un déploiement jetable,
+le temps des relevés. Relevés : acceptation ou refus de la référence par empreinte ; empreinte affichée ou exécutée ;
+état du mécanisme de mise à jour d'image sur ce service (proposé ou non, actif ou non) ; chaîne de région affichée par
+Railway. Paramètres : plafond 1 USD ; 24 heures au plus entre la création du projet et son retrait ; forfait Hobby
+existant, sans souscription nouvelle, la souscription à Pro n'étant pas un préalable de V1. Détail, preuves et règle
+d'interprétation : `docs/PROTOCOLE_ESSAI_PRESERVE.md` §6.1 et §10.
+
+**Ce que la ratification n'autorise pas :** aucun essai ; ni lecture GHCR, ni création de projet, de service ou de
+volume, ni déploiement, ni retrait, ni dépense. Elle ne préjuge pas du résultat et ne lève pas le STOP de provenance de
+R1.7.
+
+**Statut :** V1 ratifiée, non exécutée, aucun essai autorisé. Le heurt entre D2 et V1 (souscription avant le résultat)
+disparaît : V1 se fait sous Hobby. D2, D, C et D11 non ratifiées. Aucune commande Railway, aucun `plan`, `apply`,
+création, déploiement, secret, dépense ou push.
+
 ### 12.2 Décisions et conditions ouvertes (état du 2026-10-30)
 
 Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
@@ -1447,8 +1478,9 @@ Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RA
     décision, la création du service vide ne peut pas être autorisée.
 15. **Version de la CLI (décision D, non ratifiée)** : aucune version retenue pour l'installation ni pour l'usage sur
     Railway ; 5.42.1 reste la référence provisoire de la vérification locale (§11.9.8).
-16. **Vérification V1 (différée)** : référence par empreinte et affichage de l'empreinte exécutée, préalable du contrôle
-    de provenance de R1.7 ; non exécutée, aucune autorisation (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10).
+16. **Vérification V1 (ratifiée le 2026-12-08, 17:59, §12.1.1 ; avant la création de la cible)** : référence par
+    empreinte et affichage de l'empreinte exécutée, préalable du contrôle de provenance de R1.7 ; forme avec volume et
+    déploiement jetable ; non exécutée, aucun essai autorisé (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10).
 17. **Critère « `plan` sans changement » (R1.0.14)** : **non démontré** ; objectif contrôlé au `plan` n° 4, non résultat
     acquis (§11.9.7).
 18. **Portée de « DÉCIDÉ (B) » (décision du 2026-10-30, 18:31, §12.1.1)** : pour la politique de redémarrage et le délai

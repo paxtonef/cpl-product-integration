@@ -181,6 +181,31 @@ de 30 USD/mois reste proposé, non confirmé.
 | Montant total de P1, de P2, ou de PR3 | **NON ÉTABLI** : aucun chiffre avancé, la consommation réelle n'étant pas connue |
 | Exigence d'un moyen de paiement pour l'essai gratuit | **NON ÉTABLI** |
 
+### 6.1 Lecture du 2026-12-08 (forfait Hobby, V1)
+
+**Limite de méthode :** pages de `docs.railway.com` lues par un outil de synthèse, sur une copie des 7 et 8 décembre
+2026, et par extraits de recherche. Aucun texte brut. À revérifier à l'écran avant tout usage engageant. La lecture du
+2026-10-30 ci-dessus est conservée.
+
+Constat du propriétaire (captures d'écran de son compte, 2026-12-08), **ÉTABLI** : compte existant, espace
+« paxtonef's Projects », forfait Hobby, 5 USD d'usage inclus par mois ; trois projets existants (`cooperative-essence`,
+1 service en ligne, environnement `production` ; `timenative-backend`, aucun service ; `reliable-vitality`, aucun
+service) ; usage du 1er au 8 décembre : 0,12 USD, facture estimée de la période : 0,29 USD ; l'écran du forfait affiche
+« Up to 5 GB storage » et « Global regions ».
+
+| Constat | Page | Niveau |
+|---|---|---|
+| Hobby : 5 USD/mois, 5 USD d'usage inclus ; au-delà, la différence est facturée | `/pricing/plans` | LU PAR SYNTHÈSE |
+| Tarifs : RAM 10 USD/Go/mois ; CPU 20 USD/vCPU/mois ; sortie 0,05 USD/Go ; volume 0,15 USD/Go/mois | `/pricing/plans` | LU PAR SYNTHÈSE |
+| Volume facturé sur l'espace utilisé, à la minute, et non sur la taille provisionnée | `/volumes/reference` | LU PAR SYNTHÈSE |
+| Une image publique se déploie sur tous les forfaits ; seuls les identifiants de registre privé demandent Pro ; GHCR parmi les registres acceptés | `/guides/private-container-registry`, `/services` | LU PAR SYNTHÈSE |
+| Hobby : volume de 5 Go par défaut, 10 volumes par projet, 50 services par projet | `/volumes/reference`, `/pricing/free-plan` | LU PAR SYNTHÈSE |
+| Plafond du nombre de projets sous Hobby | aucune page trouvée | NON ÉTABLI |
+| Coût de V1 : de l'ordre d'un centime par heure, pour une empreinte **supposée** de 0,5 Go de RAM et 0,1 vCPU | calcul | DÉDUIT ; consommation réelle NON ÉTABLIE |
+| `railway delete` supprime définitivement le projet, ses services, ses déploiements et ses données ; l'usage d'un projet supprimé reste compté dans le total de la période | `/cli/delete`, `/projects/project-usage` | LU PAR SYNTHÈSE |
+| Arrêt de l'accumulation après suppression | facturation à la minute | DÉDUIT |
+| Un volume supprimé reste restaurable 48 heures ; rien n'est dit du volume d'un projet supprimé | `/volumes/reference` | LU PAR SYNTHÈSE ; second point NON ÉTABLI |
+
 ## 7. Résultats attendus (hypothèses, sans décision)
 
 Toutes les hypothèses sont **DÉDUIT** : aucune n'est un fait, et d'autres résultats restent possibles. Les implications
@@ -241,8 +266,48 @@ tranchée et R1.0.9 amendé par la décision A du 2026-10-30 (18:14), et les dé
 ## 10. Vérification V1 (empreinte, R1.7), NON EXÉCUTÉE
 
 Objet : Railway accepte-t-il `ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>`, et affiche-t-il
-l'empreinte exécutée ? Projet jetable, un service dans l'interface, valeurs factices non secrètes. Ni volume, ni IaC,
-ni `link`, `plan`, `apply`. Relever l'acceptation et l'affichage, retirer le projet. Refus ou absence d'affichage :
-STOP, retour au propriétaire. Autorisations : §10 du rapport `RAILWAY_CLOTURE_ANALYSE_LOCALE.md`. Coût : NON ÉTABLI.
+l'empreinte exécutée ? Autorisations : §10 du rapport `RAILWAY_CLOTURE_ANALYSE_LOCALE.md`.
 
-V1 est **différée** : aucune autorisation n'est accordée, ni lecture GHCR, ni création du projet jetable, ni dépense (D2).
+**V1 RATIFIÉE par le propriétaire le 2026-12-08 à 17:59 (Europe/Rome)** (`docs/GUIDE_RAILWAY.md` §12.1.1). Texte ratifié :
+« Un essai jetable sera réalisé avant la création de la cible, sous autorisation spécifique, sur le compte existant et
+sous le forfait Hobby. Il a lieu dans un projet neuf, distinct de `cooperative-essence`, `timenative-backend` et
+`reliable-vitality`, qui ne sont ni modifiés ni supprimés. Aucun essai n'est actuellement autorisé. » Rang : **avant la
+création de la cible**. D2, D, C et D11 restent des choix de principe non ratifiés.
+
+**Forme de l'objet** (remplace la forme « sans volume » ; `wrapper.sh` sort en erreur, sous Railway, si le volume n'est
+pas monté sur `/var/lib/postgresql/data` : V1 sans volume ne peut pas démarrer, ÉTABLI par lecture du code, révision
+`09ff77dca25f9af407827b9f27c7de9c5c660790`, lignes 12 à 16) :
+- image `ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>`, un seul service, créé dans
+  l'interface ; seules références admises : l'index ou le manifeste `linux/amd64` ratifiés (`docs/GUIDE_RAILWAY.md`
+  §11.9.5) ;
+- un volume monté sur `/var/lib/postgresql/data` ;
+- deux variables factices non secrètes : `PGDATA=/var/lib/postgresql/data/pgdata` (DÉDUIT de `wrapper.sh` : `PGDATA`
+  doit commencer par `/var/lib/postgresql/data`, ÉTABLI, lignes 29 à 33 ; sous-dossier attendu, commentaire ligne 1857)
+  et `POSTGRES_PASSWORD` (requis, DÉDUIT : exigence du `docker-entrypoint.sh` de l'image de base `postgres:17-trixie`,
+  non lu) ;
+- région `europe-west4-drams3a` (EU West Metal, Amsterdam) ;
+- sans IaC, sans `link`, `plan` ni `apply` ;
+- **un déploiement jetable a lieu**, le temps des relevés.
+
+**Relevés :**
+1. acceptation ou refus de la référence par empreinte ;
+2. empreinte affichée ou exécutée ;
+3. état du mécanisme de mise à jour d'image sur ce service (proposé ou non, actif ou non) ;
+4. chaîne de région affichée par Railway.
+
+**Paramètres fixés avec la ratification :** plafond **1 USD** ; durée **24 heures au plus** entre la création du projet
+et son retrait ; voie : **forfait Hobby existant**, sans souscription nouvelle (la souscription à Pro n'est pas un
+préalable de V1). Coût estimé : de l'ordre d'un centime par heure pour une empreinte **supposée** de 0,5 Go de RAM et
+0,1 vCPU (DÉDUIT ; consommation réelle NON ÉTABLIE ; §6).
+
+**Règle d'interprétation :** un échec de démarrage dû au volume, à `PGDATA` ou à `POSTGRES_PASSWORD` **n'est pas** un
+refus de la référence par empreinte. Refus de la référence ou absence d'affichage de l'empreinte : STOP, retour au
+propriétaire.
+
+**Périmètre :** les trois projets existants du compte, `cooperative-essence`, `timenative-backend` et
+`reliable-vitality`, sont **hors périmètre** : ni modifiés ni supprimés. Le retrait vise le **seul projet jetable,
+désigné par son nom exact**.
+
+**Ce que la ratification n'autorise pas :** aucun essai ; ni lecture GHCR, ni création de projet, de service ou de
+volume, ni déploiement, ni retrait, ni dépense. Elle ne préjuge pas du résultat et ne lève pas le STOP de provenance de
+R1.7. Chaque opération reste soumise à son autorisation spécifique.
