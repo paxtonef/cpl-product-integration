@@ -177,6 +177,14 @@ Après l'`apply` : R1.0.3, puis le point 3 (aucune commande de démarrage) avant
    restaure pas sur un serveur 16 (§11.2). Contrôle à rejouer après chaque reconstruction de l'image et à
    chaque réception, y compris sur la cible de R7. Sorties jointes au procès-verbal.
 
+   *Note du 2026-12-15 (résultat de V1, sans modification des critères ci-dessus) :* V1 exécutée le 2026-12-08 par
+   le propriétaire, **positive avec une réserve** (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10, « Résultat du 2026-12-08 » ;
+   `docs/GUIDE_RAILWAY.md` §12.1.1). Railway accepte l'image référencée par empreinte, la conserve entière, la tire et
+   la démarre. **Réserve :** Railway n'affiche pas l'empreinte complète de l'image exécutée ; l'écran du déploiement
+   montre `sha:5e806`, cinq caractères qui reprennent le début de la référence saisie (index), et non le manifeste
+   `linux/amd64` exécuté. La méthode du contrôle de provenance face à un affichage abrégé est une **décision du
+   propriétaire, ouverte** ; cette note ne lève ni ne réduit le contrôle de provenance, ni le STOP qui l'accompagne.
+
 ## R2. Vérification du service en marche
 
 `ssh T verifier` (`deploy/railway/verifier_service.sh`, lecture seule ; aucune valeur secrète affichée).

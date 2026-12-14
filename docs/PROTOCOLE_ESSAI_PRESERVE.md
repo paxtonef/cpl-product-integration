@@ -6,7 +6,8 @@ aucun `plan`, aucun `apply`, aucune dépense ne sont autorisés. D14 reste close
 
 **Mise à jour : les essais P1 et P2 ne sont plus requis pour `preserve()`** (décision A du propriétaire du 2026-10-30,
 18:14, `docs/GUIDE_RAILWAY.md` §12.1.1 : D7 tranchée, R1.0.9 amendé). Le protocole est conservé pour mémoire ; ses mentions
-de D7 et de R1.0.9 datent d'avant cette décision. Seule V1 (§10) reste à exécuter, sur autorisation ; elle est différée.
+de D7 et de R1.0.9 datent d'avant cette décision. V1 (§10) a été exécutée par le propriétaire le 2026-12-08 : positive,
+avec une réserve (§10, « Résultat du 2026-12-08 »).
 
 Étiquettes : **DOCUMENTÉ** (écrit sur docs.railway.com, lu le 2026-10-30, sans compte ni CLI) ; **NON VÉRIFIÉ** (rien ne
 l'établit) ; **NON ÉTABLI** (absent de la documentation lue) ; **DÉDUIT** (hypothèse de l'assistant, jamais un fait).
@@ -205,6 +206,9 @@ service) ; usage du 1er au 8 décembre : 0,12 USD, facture estimée de la pério
 | `railway delete` supprime définitivement le projet, ses services, ses déploiements et ses données ; l'usage d'un projet supprimé reste compté dans le total de la période | `/cli/delete`, `/projects/project-usage` | LU PAR SYNTHÈSE |
 | Arrêt de l'accumulation après suppression | facturation à la minute | DÉDUIT |
 | Un volume supprimé reste restaurable 48 heures ; rien n'est dit du volume d'un projet supprimé | `/volumes/reference` | LU PAR SYNTHÈSE ; second point NON ÉTABLI |
+| 2026-12-08 : la suppression d'un projet est annulable pendant 48 heures (message de Railway à la suppression du projet jetable de V1 : « Your project is being deleted. You will have 48 hours to cancel the deletion. ») | écran | CONSTATÉ à l'écran |
+| 2026-12-08 : facturation pendant ce délai de 48 heures | — | NON ÉTABLIE |
+| Arrêt de la facturation du projet jetable supprimé | page « Usage » | NON CONTRÔLÉ au 2026-12-15 |
 
 ## 7. Résultats attendus (hypothèses, sans décision)
 
@@ -263,7 +267,7 @@ autorisation D6, ni autorisation D8, ni lecture GHCR, ni dépense, ni installati
 autorisation reste indépendante, écrite et datée. Les essais P1 et P2 ne sont plus requis pour `preserve()`. D7 est
 tranchée et R1.0.9 amendé par la décision A du 2026-10-30 (18:14), et les décisions déjà ratifiées ne sont pas modifiées.
 
-## 10. Vérification V1 (empreinte, R1.7), NON EXÉCUTÉE
+## 10. Vérification V1 (empreinte, R1.7), EXÉCUTÉE le 2026-12-08, POSITIVE avec réserve
 
 Objet : Railway accepte-t-il `ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>`, et affiche-t-il
 l'empreinte exécutée ? Autorisations : §10 du rapport `RAILWAY_CLOTURE_ANALYSE_LOCALE.md`.
@@ -311,3 +315,81 @@ désigné par son nom exact**.
 **Ce que la ratification n'autorise pas :** aucun essai ; ni lecture GHCR, ni création de projet, de service ou de
 volume, ni déploiement, ni retrait, ni dépense. Elle ne préjuge pas du résultat et ne lève pas le STOP de provenance de
 R1.7. Chaque opération reste soumise à son autorisation spécifique.
+
+### Résultat du 2026-12-08
+
+Source : procès-verbal `RAILWAY_V1_PROCES_VERBAL.md` (hors dépôt, rapports du propriétaire), rédigé par l'assistant
+d'après les captures d'écran et les sorties de terminal transmises par le propriétaire ; l'assistant n'a eu accès ni au
+compte ni à aucun identifiant. En cas de divergence, le procès-verbal fait foi. La forme ratifiée et les paramètres
+ci-dessus sont inchangés.
+
+**Statut : V1 EXÉCUTÉE le 2026-12-08 par le propriétaire. Résultat : POSITIF, avec une réserve.**
+
+- Railway accepte une image référencée par empreinte (`image@sha256:…`), la conserve entière, la tire et la démarre.
+- **Réserve :** Railway n'affiche pas l'empreinte complète de l'image exécutée. L'écran du déploiement montre
+  `sha:5e806`, cinq caractères qui reprennent le début de la référence saisie (index), et non le manifeste
+  `linux/amd64` exécuté.
+- La condition de R1.7 visée par l'essai est levée pour cette image, sous cette réserve. La référence reste candidate
+  jusqu'à la lecture GHCR qui précédera la création de PostgreSQL de la cible (A25).
+- Le projet jetable a été supprimé le même jour. Les trois projets existants n'ont pas été touchés.
+
+**Ce que ce résultat n'autorise pas :** rien. Ni création de la cible, ni souscription, ni dépense, ni commande Railway.
+D2, D, C et D11 ne sont pas ratifiées.
+
+**Autorisations exercées le 2026-12-08, closes :** A5 (lecture GHCR, accordée à 18:11, exécutée par le propriétaire à
+17:15:42 UTC ; la session de l'assistant ne joignait pas `ghcr.io`), A6 (projet jetable et service), A6b (volume de V1),
+A7 (déploiement jetable), A8 (retrait du projet jetable).
+
+**Lecture GHCR (A5), 2026-12-08, 17:15:42 UTC** : métadonnées seulement, aucune couche téléchargée. Index
+`sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e`, manifeste `linux/amd64`
+`sha256:577cdc1eaefeaed71abe813ed915c153402175f6d465987cba309c44a4ba6d46`, configuration
+`sha256:5c27255094a1812556a2f75e47c452644df49a02ce555adb2a3de994467b6577` : identiques aux valeurs ratifiées,
+CONSTATÉ (registre, métadonnées). Étiquette `:17` : `sha256:bee74db0abfcebc4aba92eb6891ddbf2a6e576108110a27ffb769b84fefea8b0`,
+différente de l'index ratifié, CONSTATÉ.
+
+**Relevés :**
+1. **Acceptation de la référence par empreinte : OUI**, CONSTATÉ (écran). Référence
+   `ghcr.io/railwayapp-templates/postgres-ssl@sha256:5e806d28c18198f933d25e79989470a47a938f465bf0634e030b416961b3463e`
+   acceptée à la saisie, conservée entière dans la revue des changements, déployée avec succès (déploiement
+   `ff29d939`, 18:46, « Deployment successful »).
+2. **Empreinte affichée : PARTIELLE**, CONSTATÉ. Détails du déploiement : « Deployed via Docker Image »,
+   `ghcr.io/railwayapp-templates/postgres-ssl`, `ghcr.io sha:5e806` ; abrégée, reprend la référence saisie (index).
+   Empreinte complète : NON AFFICHÉE ; au survol : non relevée.
+   - **2 bis. Image exécutée (journaux)**, CONSTATÉ : `starting PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) on
+     x86_64-pc-linux-gnu`, concordant avec la configuration relevée au guide pour cette image
+     (`PG_VERSION=17.11-1.pgdg13+2`, amd64).
+3. **Mises à jour d'image : proposées, désactivées**, CONSTATÉ. Trois options : « Confirmed security vulnerabilities
+   only » (recommandée par Railway), « Update to the latest tag », « Turn off auto updates » (cochée sur ce service).
+   Défaut selon le type de référence : NON ÉTABLI.
+4. **Région affichée**, CONSTATÉ : `europe-west4-drams3a` aux détails du déploiement ; « EU West (Amsterdam,
+   Netherlands) » aux réglages.
+
+**Autres constats (CONSTATÉ, dans le projet jetable) :** volume sur `/var/lib/postgresql/data`,
+`PGDATA=/var/lib/postgresql/data/pgdata` et `POSTGRES_PASSWORD` suffisent au démarrage de cette image sur Railway
+(CONSTATÉ par l'exécution ; était DÉDUIT du code) ; politique de redémarrage par défaut « on failure », 10 tentatives ;
+variables de volume injectées une fois le volume attaché (`RAILWAY_VOLUME_ID`, `RAILWAY_VOLUME_NAME`,
+`RAILWAY_VOLUME_MOUNT_PATH`) ; suppression d'un projet annulable pendant 48 heures (message de Railway, §6.1).
+Durée : environ 35 minutes entre la création du projet et sa suppression (CONSTATÉ ; limite ratifiée : 24 heures).
+Coût : NON RELEVÉ, estimé inférieur à un centime (DÉDUIT ; plafond ratifié : 1 USD).
+
+**Écarts :**
+1. Un projet vide `truthful-fascination` est apparu sur le compte pendant l'essai, hors de A6 ; non modifié, non
+   supprimé ; décision du propriétaire en attente.
+2. A5 exécutée par le propriétaire et non par l'assistant, faute d'accès réseau.
+3. Empreinte complète au survol de `sha:5e806` : question posée, sans réponse.
+4. Noms attribués par Railway (environnement `production`, service `modest-determination`) : sans conséquence sur
+   l'essai.
+
+**Points non établis :**
+
+| Point | État |
+|---|---|
+| Arrêt de la facturation du projet supprimé | NON CONTRÔLÉ au 2026-12-15 (page « Usage ») |
+| Facturation et sort du service et du volume pendant les 48 heures d'annulation possible | NON ÉTABLI |
+| Origine de `FATAL: role "root" does not exist` (une occurrence au démarrage) | NON ÉTABLI |
+| Présence de `RAILWAY_ENVIRONMENT` à l'exécution (l'écran liste `RAILWAY_ENVIRONMENT_NAME`) | NON ÉTABLI ; le contrôle de volume de `wrapper.sh` en dépend |
+| Empreinte complète du manifeste exécuté, côté Railway | NON AFFICHÉE |
+| Défaut des mises à jour d'image selon le type de référence | NON ÉTABLI |
+
+**Décision ouverte du propriétaire :** méthode du contrôle de provenance de R1.7 face à un affichage abrégé de
+l'empreinte (`docs/RECEPTION_RAILWAY.md`, R1.7, note du 2026-12-15 ; critères inchangés).

@@ -866,7 +866,8 @@ EXÉCUTÉE.**
 |---|---|
 | **DÉCIDÉ** | méthode hors IaC ; version majeure 17 ; image `postgres-ssl` figée par empreinte ; réseau privé |
 | **PRÉPARÉ** | procédure de configuration explicite ci-dessous, à adapter à l'image référencée par empreinte |
-| **NON VÉRIFIÉ** | fonctionnement réel sur Railway ; acceptation par l'interface Railway d'une image référencée par empreinte (`image@sha256:…`) ; affichage par Railway de l'empreinte de l'image exécutée ; variables `PG*` créées à la main ; `PGDATA` ; montage et valeurs par défaut du volume ; compatibilité du partial avec une ressource créée à la main ; confirmation de la référence candidate au déploiement (correspondance RATIFIÉE, ci-dessous) |
+| **NON VÉRIFIÉ** | fonctionnement réel sur Railway ; variables `PG*` créées à la main ; valeurs par défaut du volume ; compatibilité du partial avec une ressource créée à la main ; confirmation de la référence candidate au déploiement (correspondance RATIFIÉE, ci-dessous) |
+| **TRANCHÉ PAR V1 (2026-12-08)** | acceptation par l'interface Railway d'une image référencée par empreinte (`image@sha256:…`) : **CONSTATÉ** ; affichage par Railway de l'empreinte de l'image exécutée : **CONSTATÉ PARTIEL**, abrégé à `sha:5e806` (début de l'index saisi, non le manifeste `linux/amd64` exécuté) ; `PGDATA=/var/lib/postgresql/data/pgdata` et montage du volume sur `/var/lib/postgresql/data` : **CONSTATÉ pour cette image, dans le projet jetable** (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10, « Résultat du 2026-12-08 ») |
 | **ACCEPTÉ SOUS RÉSERVE** | risque de support Railway : le service PostgreSQL 17 configuré hors du gabarit standard peut ne pas bénéficier du même support ; limitation documentée ici et au §12, sans valeur de garantie de support |
 | **NON AUTORISÉ** | création de ressources, exécution sur Railway |
 
@@ -921,6 +922,11 @@ Effet de la reconstruction de l'image : `Dockerfile.17` indique que les étiquet
 README chaque semaine ; `:17` et `:17.11` sont donc mobiles, y compris entre deux relevés. Conservation par le registre
 d'un index qui n'est plus étiqueté : **NON VÉRIFIÉE**.
 
+*Constat du 2026-12-08 (lecture GHCR A5, 17:15:42 UTC, métadonnées seulement) :* l'étiquette `:17` pointe sur
+`sha256:bee74db0abfcebc4aba92eb6891ddbf2a6e576108110a27ffb769b84fefea8b0` et **ne pointe plus sur l'index ratifié** ;
+l'index ratifié, son manifeste `linux/amd64` et sa configuration restaient lisibles au registre, identiques aux valeurs
+ratifiées (CONSTATÉ, registre, métadonnées ; `docs/PROTOCOLE_ESSAI_PRESERVE.md` §10).
+
 1. Dans `cpl-produit-test` / `staging`, seulement après autorisation : créer le service PostgreSQL dans l'interface
    depuis l'image désignée par son empreinte confirmée
    (`ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>`). Ne jamais utiliser `:latest`, ni
@@ -929,10 +935,16 @@ d'un index qui n'est plus étiqueté : **NON VÉRIFIÉE**.
 2. Volume sur `/var/lib/postgresql/data` (chemin documenté pour l'image PostgreSQL ; montage et valeurs par défaut
    **NON VÉRIFIÉS**). Variables : `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` (scellée, valeur saisie au
    moment nécessaire, D7). Valeur de `PGDATA` : **NON VÉRIFIÉE** (un gabarit tiers utilise
-   `/var/lib/postgresql/data/pgdata`). Les variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`
+   `/var/lib/postgresql/data/pgdata`). *Constat de V1 (2026-12-08) :* volume monté sur `/var/lib/postgresql/data`,
+   `PGDATA=/var/lib/postgresql/data/pgdata` et `POSTGRES_PASSWORD` suffisent au démarrage de cette image sur Railway,
+   CONSTATÉ par l'exécution ; la cible n'a pas été créée : le constat vaut pour l'essai, dans le projet jetable. Les variables `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`
    utilisées par `DATABASE_URL` (§11.2) sont fournies par le gabarit ; à créer à la main hors gabarit : forme exacte
    **NON VÉRIFIÉE**.
 3. Réseau : **exclusivement privé** ; ne pas ajouter « Public Access » ; aucun domaine public, aucun proxy TCP (R3.2).
+   *Note (résultat de V1, 2026-12-08) :* à la création de PostgreSQL de la cible, vérifier à l'écran que les mises à
+   jour automatiques de l'image sont sur « Turn off auto updates » (fenêtre « Configure Auto Updates »), et le relever
+   au procès-verbal. Constat de V1 : trois options proposées, « Turn off auto updates » cochée sur le service de l'essai ;
+   défaut selon le type de référence NON ÉTABLI.
 4. Relever au procès-verbal l'image **et l'empreinte** affichées par le service, puis exécuter R1.7, condition
    **bloquante** de réception : l'image déclarée ne prouve rien, seule la version réellement exécutée vaut preuve
    (suite de K8). Majeure différente de celle de `pg_dump`/`pg_restore`, ou relevé impossible : **STOP K8**, aucun
@@ -1116,7 +1128,7 @@ D11**, et sa chaîne d'image reste **à décider** (chemin complet, domaine du r
 
 | # | Étape | Fichier | Attendu |
 |---|---|---|---|
-| 0 | Vérification V1 (ratifiée le 2026-12-08, 17:59, §12.1.1), **avant la création de la cible**, sur autorisation spécifique : projet jetable neuf, distinct des trois projets existants, sous le forfait Hobby existant ; un service sur `ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>` (index ou manifeste `linux/amd64` ratifiés), volume monté sur `/var/lib/postgresql/data`, variables factices `PGDATA=/var/lib/postgresql/data/pgdata` et `POSTGRES_PASSWORD`, région `europe-west4-drams3a` ; sans IaC, `link`, `plan` ni `apply` ; un déploiement jetable ; plafond 1 USD, 24 heures au plus ; retrait du seul projet jetable (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10) | — | les quatre relevés de V1 ; aucun essai autorisé à ce jour |
+| 0 | Vérification V1 (ratifiée le 2026-12-08, 17:59, §12.1.1), **avant la création de la cible**, sur autorisation spécifique : projet jetable neuf, distinct des trois projets existants, sous le forfait Hobby existant ; un service sur `ghcr.io/railwayapp-templates/postgres-ssl@sha256:<empreinte confirmée>` (index ou manifeste `linux/amd64` ratifiés), volume monté sur `/var/lib/postgresql/data`, variables factices `PGDATA=/var/lib/postgresql/data/pgdata` et `POSTGRES_PASSWORD`, région `europe-west4-drams3a` ; sans IaC, `link`, `plan` ni `apply` ; un déploiement jetable ; plafond 1 USD, 24 heures au plus ; retrait du seul projet jetable (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10). **EXÉCUTÉE le 2026-12-08, POSITIVE avec réserve** (empreinte affichée abrégée, `sha:5e806` ; §12.1.1, « Résultat de V1 ») | — | les quatre relevés de V1 : faits le 2026-12-08 (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10) ; aucun autre essai autorisé |
 | 1 | Service `cpl-produit` créé **vide** à la main (« `Empty Service` »), région **à décider** (décision C différée) ; changement préparé validé | — | aucune source, aucune variable, aucun domaine |
 | 2 | `plan` n° 1 | F1 | aucune ligne `Create service cpl-produit` ; création du volume ; réglages ; les deux littérales. **STOP si ce `plan` révèle un changement de source inattendu** (décision A) |
 | 3 | `apply` n° 1, sur accord D8 | F1 | `partials list` : les deux ressources ; champ de démarrage vide |
@@ -1423,6 +1435,28 @@ R1.7.
 disparaît : V1 se fait sous Hobby. D2, D, C et D11 non ratifiées. Aucune commande Railway, aucun `plan`, `apply`,
 création, déploiement, secret, dépense ou push.
 
+#### Résultat de V1 (2026-12-08)
+
+Inscrit le 2026-12-15 d'après le procès-verbal `RAILWAY_V1_PROCES_VERBAL.md` (hors dépôt), qui fait foi ; détail :
+`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10, « Résultat du 2026-12-08 ». Le statut ci-dessus, daté du 2026-12-08 à 17:59,
+est conservé.
+
+**V1 EXÉCUTÉE le 2026-12-08 par le propriétaire. Résultat : POSITIF, avec une réserve.**
+
+- Railway accepte une image référencée par empreinte (`image@sha256:…`), la conserve entière, la tire et la démarre.
+- **Réserve :** Railway n'affiche pas l'empreinte complète de l'image exécutée. L'écran du déploiement montre
+  `sha:5e806`, cinq caractères qui reprennent le début de la référence saisie (index), et non le manifeste
+  `linux/amd64` exécuté.
+- La condition de R1.7 visée par l'essai est levée pour cette image, sous cette réserve. La référence reste candidate
+  jusqu'à la lecture GHCR qui précédera la création de PostgreSQL de la cible (A25).
+- Le projet jetable a été supprimé le même jour. Les trois projets existants n'ont pas été touchés.
+- Autorisations A5 à A8 : exercées le 2026-12-08, closes.
+
+**Ce que ce résultat n'autorise pas :** rien. Ni création de la cible, ni souscription, ni dépense, ni commande Railway.
+D2, D, C et D11 ne sont pas ratifiées. La méthode du contrôle de provenance de R1.7 face à un affichage abrégé de
+l'empreinte est une **décision du propriétaire, ouverte**. Sort du projet `truthful-fascination`, apparu pendant
+l'essai hors de A6 : décision du propriétaire en attente.
+
 ### 12.2 Décisions et conditions ouvertes (état du 2026-10-30)
 
 Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RAILWAY.md`.
@@ -1480,7 +1514,9 @@ Aucune n'est prise ici. Vérifications à faire sur Railway : `docs/RECEPTION_RA
     Railway ; 5.42.1 reste la référence provisoire de la vérification locale (§11.9.8).
 16. **Vérification V1 (ratifiée le 2026-12-08, 17:59, §12.1.1 ; avant la création de la cible)** : référence par
     empreinte et affichage de l'empreinte exécutée, préalable du contrôle de provenance de R1.7 ; forme avec volume et
-    déploiement jetable ; non exécutée, aucun essai autorisé (`docs/PROTOCOLE_ESSAI_PRESERVE.md` §10).
+    déploiement jetable ; **exécutée le 2026-12-08, positive avec réserve** : référence par empreinte acceptée,
+    empreinte exécutée affichée abrégée (`sha:5e806`) ; méthode du contrôle de provenance face à cet affichage :
+    décision du propriétaire, ouverte (§12.1.1, « Résultat de V1 » ; `docs/PROTOCOLE_ESSAI_PRESERVE.md` §10).
 17. **Critère « `plan` sans changement » (R1.0.14)** : **non démontré** ; objectif contrôlé au `plan` n° 4, non résultat
     acquis (§11.9.7).
 18. **Portée de « DÉCIDÉ (B) » (décision du 2026-10-30, 18:31, §12.1.1)** : pour la politique de redémarrage et le délai
