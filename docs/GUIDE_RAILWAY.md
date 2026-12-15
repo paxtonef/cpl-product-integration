@@ -6,7 +6,8 @@ volume créés, variables saisies, `cpl-produit` déployé depuis l'image GHCR ;
 **conforme** le 2026-12-15 (09:45–09:46), avec les limites de §11.10 ; ouverture aux utilisateurs interdite (§12).
 Extension du 2026-12-15, 11:50 (§11.11) : RegCheck autorisé **pour ce `staging` uniquement** (VIR `59ca8be`, image
 `484fbf8` sur GHCR privé, **déployée le 2026-12-15 à 13:33**, réception R8 exécutée à 13:45 : une recherche envoyée,
-aucune fiche RegCheck retenue, cause non établie ; isolement de la page du parcours à trancher) ; RegCheck reste non qualifié,
+aucune fiche RegCheck retenue, cause non établie ; « page du parcours de A en 200 pour B » : défaut du test, isolement du parcours conforme
+d'après le code, test du dépôt non rejoué ce jour) ; RegCheck reste non qualifié,
 droits d'usage non établis. Ce qui
 précède §11.10 décrit la préparation et reste valable comme référence ; là où il diffère, §11.10 décrit ce qui a été
 fait. Les faits Railway cités viennent de sa documentation officielle (sources en fin de document) ou de
@@ -1395,13 +1396,17 @@ phase ; plaque reçue par l'entrée standard de `railway ssh`, masquée partout.
 0,58 et `provisionally_resolved`). **Cause non établie** : VIR ignore les échecs d'adaptateur sans trace
 (`resolution.py:359-362`), et la ligne de l'adaptateur, de niveau INFO, n'est pas transmise par uvicorn. En V1,
 l'identification complète est hors de portée par conception (IDC en V2) : `insufficient_data` n'y est pas une
-anomalie. Page de sécurité de PGDR chargée (200). R5.1, R5.2, R5.3 conformes. **Isolement de la page du parcours :
-à trancher** — le compte B obtient `GET /api/v1?p=…` (adresse née du dossier de A) en 200 ; à l'analyse du code, cette
-page est la coquille statique de PGDR, identique pour toute session valide (`parcours_routes.py`, `notice_page_route`
-n'utilise pas `p`), alors que toutes les données et actions du parcours (`/api/v1/parcours/{pid}/…`) et ses
-résultats (`/cases/{id}/notice-results`) sont réservés au propriétaire du dossier. Détail : procès-verbal hors dépôt.
+anomalie. Page de sécurité de PGDR chargée (200). R5.1, R5.2, R5.3 conformes. **Isolement du parcours :
+défaut du test, isolement du parcours conforme d'après le code ; test du dépôt non rejoué ce jour.** Le compte B a
+obtenu `GET /api/v1?p=…` (adresse née du dossier de A) en 200, contre un 4xx attendu par le script. Cette page est la
+coquille statique de PGDR, identique pour toute session valide (`parcours_routes.py`, `notice_page_route` n'utilise
+pas `p`) ; toutes les données et actions du parcours (`/api/v1/parcours/{pid}/…`) et ses résultats
+(`/cases/{id}/notice-results`) sont réservés au propriétaire du dossier (`_live_owner`, `owned_case` ; test du dépôt
+`test_cross_user_refusals_match_a_missing_parcours`, non rejoué le 2026-12-15). Script de réception corrigé (hors
+dépôt, essayé hors ligne) : rien n'est plus attendu de la coquille ; B doit recevoir 404 sur
+`GET /api/v1/parcours/{pid}` du parcours de A, A 200 sur le même parcours (témoin). Détail : procès-verbal hors dépôt.
 
-**Reste :** décision du propriétaire sur l'attendu d'isolement de la page ; diagnostic facultatif de la cause côté
+**Reste :** diagnostic facultatif de la cause côté
 RegCheck (script hors dépôt en lecture seule, ou relevé du compte d'essai RegCheck).
 
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
