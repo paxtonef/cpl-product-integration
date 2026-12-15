@@ -1,6 +1,7 @@
 # Réception technique sur Railway — procédure
 
-**Statut : procédure préparée, jamais exécutée.** Elle n'est exécutable que sur **autorisation distincte du
+**Statut : exécutée sur `cpl-produit-test` / `staging` le 2026-12-15 (R1 à R5, conforme ; R6 à R9 non exécutés ;
+R10 : données fictives conservées en attente de décision), voir `docs/GUIDE_RAILWAY.md` §11.10.** Elle n'est exécutable que sur **autorisation distincte du
 propriétaire** (création du projet, des services, du volume, des variables, transfert de l'image). Elle ne vaut
 ni autorisation de déployer, ni ouverture aux conducteurs, ni validation du fournisseur VIR réel. Préparée le
 2026-10-28 (branche `railway-infra-prep-v1`) ; architecture, variables et faits Railway : `docs/GUIDE_RAILWAY.md`.

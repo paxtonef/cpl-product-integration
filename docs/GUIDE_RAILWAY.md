@@ -2,8 +2,8 @@
 
 **Statut (2026-12-15) : mise en place en cours dans `cpl-produit-test` / `staging`, sous le mandat du propriétaire
 du 2026-12-15** (§11.10) : image CPL envoyée sur GHCR privé, PostgreSQL 17 déployé, service `cpl-produit` et son
-volume créés, variables saisies, `cpl-produit` déployé depuis l'image GHCR ; réception interne (`railway ssh`) en
-attente. Ce qui
+volume créés, variables saisies, `cpl-produit` déployé depuis l'image GHCR ; réception interne (`railway ssh`)
+**conforme** le 2026-12-15 (09:45–09:46), avec les limites de §11.10 ; ouverture aux utilisateurs interdite (§12). Ce qui
 précède §11.10 décrit la préparation et reste valable comme référence ; là où il diffère, §11.10 décrit ce qui a été
 fait. Les faits Railway cités viennent de sa documentation officielle (sources en fin de document) ou de
 l'exécution du 2026-12-15 ; ce qui n'y est pas garanti est signalé.
@@ -1273,10 +1273,41 @@ Variables du service `Postgres` (hors IaC) : `POSTGRES_USER=cpl_produit`, `POSTG
 `PGPASSWORD=${{POSTGRES_PASSWORD}}`, `PGDATABASE=${{POSTGRES_DB}}`. `PI_PUBLIC_ORIGIN` vaut
 `https://cpl-produit-test.invalid` : aucune adresse publique n'est attribuée (réception par `railway ssh`, R1.0 point 4).
 
-**Restant :** réception interne par `railway ssh` depuis le poste du propriétaire (R1.6, R1.7 K8 et `version()`, R2,
-R3.1, R4, parcours intégré, R5) ; scellement des variables et contrôle à l'écran de « Turn off auto updates »
-(propriétaire). Forfait Pro constaté (écran et API, 03:44) ; le déploiement `49feb3f2…` portait encore
-`plan: "hobby"` dans ses métadonnées.
+**Réception interne (2026-12-15, 09:45:07–09:46:27, poste du propriétaire, `railway login`) : CONFORME**, 0 étape
+en échec ou non exécutée. Scripts hors dépôt (`railway_reception_proprietaire.sh`, `railway_reception_conteneur.py`) ;
+procès-verbal et journal hors dépôt. CONSTATÉ :
+
+| Étape | Résultat |
+|---|---|
+| R1.6 (à chaque phase) | `provider_mode real` ; aucune variable `VIR_REGCHECK_*` / `VIR_VINCARIO_*` sur le service ni en variable partagée (par noms), ni dans l'environnement du conteneur ou du processus VIR ; lanceurs installés identiques au code relu (SHA-256) ; aucun `.env` dans `MONTAGE_DIR` |
+| R1.7 | serveur 17.11, `pg_dump`/`pg_restore` 17.12, K8 satisfaite |
+| R2 | composition exacte ; 2 BLOQUANTS attendus (conservation, sauvegarde externe) ; ATTENTION : aucun adaptateur VIR réel, `PGDR_V1_MANIFEST` absente |
+| R3.1 | VIR 8001 et PGDR 8002 sur 127.0.0.1, PI 8080 |
+| R4 | dossier VIN 201 `UNRESOLVED` (`insufficient_data`, `simulated: false`) ; sans consentement 422 `CONSENT_REQUIRED` ; plaque 201 ; `/api/media` 404 ; B 404 sur le dossier et la vue VIR de A ; autre Origin, session valide : 403 `CSRF_REJECTED` |
+| Parcours intégré | `notice_unavailable`, parcours sans notice ouvert (`safety_page`) |
+| R5.1 | redémarrage prouvé par les journaux (volume 09:45:26, « Montage prêt (real) » 09:45:29) ; persistance et isolement conformes |
+| R5.2 | VIR arrêté ; « Un service du montage s'est arrêté » 09:46:03 ; relance par Railway, « Montage prêt » 09:46:06 ; R1.6 et persistance conformes |
+| R5.3 | aucune donnée sensible ni « Traceback » dans `/data/montage/*.log` |
+
+Faits constatés pendant la réception :
+- `railway ssh` s'ouvre en **root** (`DAC_OVERRIDE`, sans `SYS_PTRACE`) : il ne lit pas `/proc/<pid>/environ` d'un
+  processus de `cpl-produit` (uid 10001) ; sous `cpl-produit` (comme `taches.sh`), il le lit. PID 1 : `podman-init`.
+- Le cookie de session de PI est `Secure` (production) : un client HTTP en boucle locale doit le renvoyer lui-même.
+- `railway restart --yes` (CLI 5.82.0) peut ne pas rendre la main alors que le service a redémarré (09:16:54 : bloqué
+  plus de 9 minutes, redémarrage effectif à 09:16:59) ; il n'a ni option de détachement ni délai : le borner, et
+  prouver le redémarrage par les journaux.
+- `railway logs --deployment --json` : un objet JSON par ligne (`timestamp`, `message`, `level`).
+
+**Limites :** l'arrêt en code 0 sur SIGTERM n'est pas constatable sur Railway (le lanceur n'écrit rien à l'arrêt) ;
+le parcours intégré n'est démontré que sans notice et sans identification ; R6, R7, R8, R9 non exécutés.
+
+**Données fictives (R10) :** comptes A et B, un véhicule, deux dossiers et `/data/reception-fictive/` laissés en
+place ; le dépôt ne prévoit aucun moyen ciblé de les supprimer (CLI des comptes : désactivation seulement ; purge de
+conservation : données échues selon une politique non décidée). Proposition : les conserver comme jeu de test de
+`staging`, jusqu'à la destruction de l'environnement de réception ; décision du propriétaire.
+
+**Restant :** scellement des variables et contrôle à l'écran de « Turn off auto updates » (propriétaire) ; décision
+R10 ; conditions d'ouverture de §12 (D9, D10, D11, D12, R6 à R9). Forfait Pro constaté (écran et API, 03:44).
 
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
 
