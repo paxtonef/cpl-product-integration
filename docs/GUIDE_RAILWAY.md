@@ -1327,6 +1327,18 @@ les secrets. Intégrité des valeurs scellées : indéterminable par l'API ; à 
 déploiement (pré-déploiement jusqu'à la base, puis empreintes comparées au Trousseau par le propriétaire). VIR
 n'écrit rien sans clé valide (`EncryptionUnavailable`).
 
+**Redéploiement après scellement (CONSTATÉ, 2026-12-15, 19:24).** `railway redeploy` (même image, sans
+`--from-source`), plan à jour avant et après (code 0) : déploiement `6babe54d-d6a6-4cdd-9f49-945797f9a544`
+**SUCCESS**, `imageDigest sha256:9c302c4b…756e` inchangée, `fa1c812f…` passé à `REMOVED`. Pré-déploiement : `pi_auth
+schema version 4`, `031 (head)`, avant le volume ; la base accepte donc le mot de passe issu de `POSTGRES_PASSWORD`
+scellée. « Montage prêt … VIR 127.0.0.1:8001 (real) » 18:25:49Z ; aucun domaine ni proxy TCP. L'égalité des cinq
+secrets de `cpl-produit` au Trousseau sera vérifiée à la prochaine réception, par un contrôle ajouté au script de
+réception (hors dépôt, essayé hors ligne). Phase `empreintes`, avant la phase 1 : les empreintes SHA-256 sont
+calculées sur le poste depuis le Trousseau et passent par l'entrée standard de `railway ssh`. La comparaison se fait
+dans le conteneur, sous `cpl-produit`, avec l'environnement du conteneur et des processus du montage ;
+`POSTGRES_PASSWORD` est comparé au mot de passe de `DATABASE_URL`. Sortie « égal » ou « différent » par variable ; un
+écart arrête la réception.
+
 ### 11.11 Fournisseur réel RegCheck en `staging` (extension du mandat, 2026-12-15, 11:50)
 
 Décision du propriétaire du 2026-12-15 à 11:50 : RegCheck est autorisé dans la gouvernance de VIR **pour
