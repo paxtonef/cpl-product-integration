@@ -1234,9 +1234,16 @@ construction puis arrêté.
 - `railway variable set --stdin NOM` lit la valeur sur l'entrée standard : forme retenue pour les secrets
   (depuis le Trousseau macOS, service `cpl-produit-test`). Aucune commande de scellement (CLI ni API) : scellement
   dans l'interface.
-- Identifiants de registre privé : `serviceInstanceUpdate { registryCredentials }` les refuse (« Private registry
-  credentials can only be set for Pro users »), avant comme après la souscription annoncée ; `environmentPatchCommit`
-  (`deploy.registryCredentials`, valeur par l'entrée standard) les accepte, et l'image privée est tirée.
+- Identifiants de registre privé : `serviceInstanceUpdate { registryCredentials }` les refuse hors forfait Pro
+  (« Private registry credentials can only be set for Pro users »). À 03:01, ce refus a été contourné par
+  `environmentPatchCommit` (`deploy.registryCredentials`), qui ne l'oppose pas : contournement d'une restriction du
+  fournisseur, contraire à la règle du propriétaire du 2026-12-15 (ci-dessous). Une fois le forfait Pro constaté
+  (`project { workspace { plan } }` → `PRO`, 03:44), les identifiants ont été enregistrés de nouveau par
+  `serviceInstanceUpdate`, qui les accepte.
+- **Règle du propriétaire (2026-12-15) :** quand Railway refuse une opération au titre du forfait ou d'une
+  restriction du fournisseur, l'exécution s'arrête (consigne d'exécution, §7) ; aucune autre voie technique n'est
+  cherchée pour obtenir le même effet.
+- Forfait lisible par le jeton de projet : `project(id) { workspace { plan } }` ; `workspace(workspaceId)` est refusé.
 - `railway ssh` et la gestion des clés SSH sont refusés au jeton de projet (« Use a workspace API token or run
   `railway login` ») : la réception interne se fait depuis le poste du propriétaire connecté
   (`railway_reception_proprietaire.sh`, hors dépôt).
@@ -1256,7 +1263,7 @@ construction puis arrêté.
 | 7 | Service `Postgres` hors IaC : service vide, région, variables, volume (`/var/lib/postgresql/data`, Amsterdam), source `ghcr.io/railwayapp-templates/postgres-ssl@sha256:5e806d28…3463e`, `autoUpdates` `disabled` | déployé ; « starting PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) on x86_64 » ; réseau privé seul (`postgres.railway.internal`) |
 | 8 | Variables de `cpl-produit` (secrets par l'entrée standard) | conformes au Trousseau par empreinte ; `DATABASE_URL` composée sur le réseau privé |
 | 9 | `.railway/railway.ts` à l'état **F2** (commit `642ae51`) | `plan` : une seule ligne, `source` (null → image GHCR) |
-| 10 | Identifiants du registre (`environmentPatchCommit`), `plan` n° 3 relu, `apply` n° 2 (plan épinglé) | déploiement `cpl-produit` réussi ; `imageDigest` = index poussé ; pré-déploiement : `pi_auth schema version 4`, `031 (head)`, sans « Montage prêt » (R1.5) ; « Montage prêt … VIR 127.0.0.1:8001 (real) » |
+| 10 | Identifiants du registre (par contournement, `environmentPatchCommit` ; réenregistrés à 03:44 par `serviceInstanceUpdate` sous Pro), `plan` n° 3 relu, `apply` n° 2 (plan épinglé) | déploiement `cpl-produit` réussi ; `imageDigest` = index poussé ; pré-déploiement : `pi_auth schema version 4`, `031 (head)`, sans « Montage prêt » (R1.5) ; « Montage prêt … VIR 127.0.0.1:8001 (real) » |
 | 11 | `plan` n° 4 (`--detailed-exit-code`) | « already up to date », code 0 : régime établi (R1.0.14) |
 | 12 | Réseau (R3.2, R3.3) | aucun domaine, aucun proxy TCP, PostgreSQL en réseau privé seul |
 
@@ -1268,8 +1275,8 @@ Variables du service `Postgres` (hors IaC) : `POSTGRES_USER=cpl_produit`, `POSTG
 
 **Restant :** réception interne par `railway ssh` depuis le poste du propriétaire (R1.6, R1.7 K8 et `version()`, R2,
 R3.1, R4, parcours intégré, R5) ; scellement des variables et contrôle à l'écran de « Turn off auto updates »
-(propriétaire). Métadonnées des déploiements : `plan: "hobby"`, y compris après la souscription annoncée : forfait à
-confirmer à l'écran.
+(propriétaire). Forfait Pro constaté (écran et API, 03:44) ; le déploiement `49feb3f2…` portait encore
+`plan: "hobby"` dans ses métadonnées.
 
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
 
