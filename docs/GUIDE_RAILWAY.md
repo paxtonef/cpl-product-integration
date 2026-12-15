@@ -1314,6 +1314,18 @@ conservation : données échues selon une politique non décidée). Proposition 
 **Restant :** scellement des variables et contrôle à l'écran de « Turn off auto updates » (propriétaire) ; décision
 R10 ; conditions d'ouverture de §12 (D9, D10, D11, D12, R6 à R9). Forfait Pro constaté (écran et API, 03:44).
 
+**Scellement : contrôle du 2026-12-15, 18:13–18:15 (jeton de projet, aucune valeur affichée) : NON FAIT.**
+`Variable.isSealed` (lisible par le jeton de projet) vaut `false` pour les 20 variables de l'environnement. L'action
+à l'écran du propriétaire (18:08–18:12) est restée un changement en attente, `environmentStagedChanges` au statut
+`STAGED`, lisible en clair par le jeton (`variablesRedacted: false`) : il porte, pour les six variables visées
+(`VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET`,
+`VIR_REGCHECK_USERNAME`, `POSTGRES_PASSWORD`), la valeur littérale `*****` et aucun scellement. Le déployer
+remplacerait les secrets (DÉDUIT : pré-déploiement en échec d'authentification, clé de chiffrement de VIR perdue).
+Correctif ni appliqué ni abandonné par l'exécutant ; redéploiement non exécuté ; service en marche intact. Le mot de
+passe de la base reste lisible par l'API par `POSTGRES_PASSWORD`, et par référence par `PGPASSWORD` et
+`DATABASE_URL` (valeurs rendues). À faire (propriétaire) : abandonner le changement en attente sans le déployer, puis
+« Seal » depuis le menu de chaque variable, sans éditeur de valeur ; nouveau contrôle avant tout déploiement.
+
 ### 11.11 Fournisseur réel RegCheck en `staging` (extension du mandat, 2026-12-15, 11:50)
 
 Décision du propriétaire du 2026-12-15 à 11:50 : RegCheck est autorisé dans la gouvernance de VIR **pour
