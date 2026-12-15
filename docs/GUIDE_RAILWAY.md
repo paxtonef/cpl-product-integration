@@ -1309,6 +1309,34 @@ conservation : données échues selon une politique non décidée). Proposition 
 **Restant :** scellement des variables et contrôle à l'écran de « Turn off auto updates » (propriétaire) ; décision
 R10 ; conditions d'ouverture de §12 (D9, D10, D11, D12, R6 à R9). Forfait Pro constaté (écran et API, 03:44).
 
+### 11.11 Fournisseur réel RegCheck en `staging` (extension du mandat, 2026-12-15, 11:50)
+
+Décision du propriétaire du 2026-12-15 à 11:50 : RegCheck est autorisé dans la gouvernance de VIR **pour
+`cpl-produit-test` / `staging` uniquement**, avec reconstruction et redéploiement de l'image, et des recherches
+réelles sur un véhicule que le propriétaire désigne, avec son compte d'essai. **Vincario reste non autorisé et non
+déclaré.** RegCheck reste **« non qualifié »** ; ses **droits d'exploitation ne sont pas établis** : cette
+autorisation ne vaut pas pour la production, où la qualification et les droits d'usage restent à établir (R8).
+
+**Gouvernance VIR (CONSTATÉ).** Branche locale `vir-staging-regcheck-test` du dépôt VIR, depuis `a4c0172`, commit
+`59ca8be` : une seule entrée ajoutée à `external_services.allowed` de `src/vir/resources/rgm.yaml`, de la forme de
+`provider_registry.yaml` (`provider_id: provider-fr-regcheck`, `countries: [FR]`, `identifier_types:
+[registration]`, `network: https`) ; aucun changement de code, aucune autre entrée, aucune autre branche touchée,
+aucun push. Tests VIR (suite complète) : 826 réussis, **3 échecs attendus**, qui affirment l'ancienne politique et
+ne sont pas modifiés (mandat : « rien d'autre ») — `test_markdown_and_packaged_rgm_match` (le miroir
+`RUNTIME_GOVERNANCE_MANIFEST.md` reste à l'ancienne liste), `test_enabled_adapter_is_instantiated_but_governance_does_not_permit_it`,
+`test_mode_real_regcheck_only_and_rgm_untouched` ; à `a4c0172` : 829 réussis. En mode `real`, l'adaptateur simulé
+`provider-fr-registration`, toujours autorisé par `rgm.yaml`, n'est pas admissible (`provider_modes.is_admissible`) :
+seul RegCheck peut répondre pour une plaque française.
+
+**Composition (CONSTATÉ).** `deploy/COMPOSITION.env` : `VIR_COMMIT=59ca8be…` (composition de test de `staging`) ;
+PGDR, CPL, GGM inchangés.
+
+**Variables RegCheck.** `VIR_REGCHECK_ENABLED=true`, `VIR_REGCHECK_ENDPOINT=https://www.regcheck.org.uk/api/reg.asmx`
+(WSDL relu le 2026-10-12 ; l'adaptateur ajoute `/CheckFrance`), `VIR_REGCHECK_USERNAME` (secret : Trousseau, service
+`cpl-produit-test`, saisi par le propriétaire). `VIR_REGCHECK_TIMEOUT_MS` n'est pas créée (une variable vide empêche
+VIR de démarrer). L'identifiant d'API part dans la requête `GET` (paramètre `username`, forme documentée par
+RegCheck) : R5.3 le cherche dans les journaux du volume.
+
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
 
 ### 12.1 Décisions du propriétaire du 2026-10-28 (22:20)

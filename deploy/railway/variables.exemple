@@ -32,9 +32,10 @@ PI_LOGIN_THROTTLE_SECRET=
 # d'entrée, scripts/lancer_montage.sh et vir.config gardent leur défaut « simulated ».
 VIR_PROVIDER_MODE=real
 # Le mode réel n'appelle que des fournisseurs réels, et seulement si la gouvernance de VIR (rgm.yaml du paquet
-# VIR, composition deploy/COMPOSITION.env) les autorise : à la composition actuelle (VIR a4c0172), elle n'en
-# autorise aucun ; aucun fournisseur n'est consulté et chaque identification reste non résolue (UNRESOLVED,
-# constaté localement le 2026-10-28). Fournisseur à retenir, droits d'usage et commit VIR de
+# VIR, composition deploy/COMPOSITION.env) les autorise : à VIR a4c0172, elle n'en autorise aucun ; aucun
+# fournisseur n'est consulté et chaque identification reste non résolue (UNRESOLVED, constaté localement le
+# 2026-10-28). Composition de test de staging (VIR 59ca8be, 2026-12-15) : RegCheck seul autorisé, pour
+# cpl-produit-test / staging uniquement (docs/GUIDE_RAILWAY.md §11.11). Fournisseur à retenir, droits d'usage et commit VIR de
 # gouvernance : non acquis (docs/LIVRAISON_SYSTEME_V1.md §5). Noms seulement ; ne renseigner que le
 # fournisseur retenu, une fois ces conditions remplies.
 # RegCheck (immatriculation française)
