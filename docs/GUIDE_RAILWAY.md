@@ -5,7 +5,8 @@ du 2026-12-15** (§11.10) : image CPL envoyée sur GHCR privé, PostgreSQL 17 d�
 volume créés, variables saisies, `cpl-produit` déployé depuis l'image GHCR ; réception interne (`railway ssh`)
 **conforme** le 2026-12-15 (09:45–09:46), avec les limites de §11.10 ; ouverture aux utilisateurs interdite (§12).
 Extension du 2026-12-15, 11:50 (§11.11) : RegCheck autorisé **pour ce `staging` uniquement** (VIR `59ca8be`, image
-`484fbf8` sur GHCR privé, **déployée le 2026-12-15 à 13:33**, réception R8 à faire) ; RegCheck reste non qualifié,
+`484fbf8` sur GHCR privé, **déployée le 2026-12-15 à 13:33**, réception R8 exécutée à 13:45 : une recherche envoyée,
+aucune fiche RegCheck retenue, cause non établie ; isolement de la page du parcours à trancher) ; RegCheck reste non qualifié,
 droits d'usage non établis. Ce qui
 précède §11.10 décrit la préparation et reste valable comme référence ; là où il diffère, §11.10 décrit ce qui a été
 fait. Les faits Railway cités viennent de sa documentation officielle (sources en fin de document) ou de
@@ -1386,7 +1387,22 @@ migrer`, `/health`, une réplique, Amsterdam, volume `/data`, identifiants de re
 `plan --detailed-exit-code` : à jour, code 0. Aucun domaine ni proxy TCP sur `cpl-produit` et `Postgres`.
 Déploiement `76c9c07f…` passé à `REMOVED`.
 
-**Reste :** réception R8 par le propriétaire (`railway login`, `railway_reception_proprietaire.sh`).
+**Réception R8 (CONSTATÉ, 2026-12-15, 13:45–13:50).** Exécutée par le propriétaire. Garde R1.6 réussie à chaque
+phase ; plaque reçue par l'entrée standard de `railway ssh`, masquée partout. **Une recherche RegCheck envoyée**
+(annoncée, inscrite avant l'envoi, non relancée) : dossier créé (201, `UNRESOLVED`), résolution VIR stockée
+`insufficient_data`, `simulated: false`, confiance 0,1944, aucune source citée. **Aucune fiche RegCheck retenue**
+(DÉDUIT : 0,1944 est le score d'une plaque sans aucune fiche de fournisseur ; une fiche même partielle donne au moins
+0,58 et `provisionally_resolved`). **Cause non établie** : VIR ignore les échecs d'adaptateur sans trace
+(`resolution.py:359-362`), et la ligne de l'adaptateur, de niveau INFO, n'est pas transmise par uvicorn. En V1,
+l'identification complète est hors de portée par conception (IDC en V2) : `insufficient_data` n'y est pas une
+anomalie. Page de sécurité de PGDR chargée (200). R5.1, R5.2, R5.3 conformes. **Isolement de la page du parcours :
+à trancher** — le compte B obtient `GET /api/v1?p=…` (adresse née du dossier de A) en 200 ; à l'analyse du code, cette
+page est la coquille statique de PGDR, identique pour toute session valide (`parcours_routes.py`, `notice_page_route`
+n'utilise pas `p`), alors que toutes les données et actions du parcours (`/api/v1/parcours/{pid}/…`) et ses
+résultats (`/cases/{id}/notice-results`) sont réservés au propriétaire du dossier. Détail : procès-verbal hors dépôt.
+
+**Reste :** décision du propriétaire sur l'attendu d'isolement de la page ; diagnostic facultatif de la cause côté
+RegCheck (script hors dépôt en lecture seule, ou relevé du compte d'essai RegCheck).
 
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
 
