@@ -3,7 +3,9 @@
 **Statut (2026-12-15) : mise en place en cours dans `cpl-produit-test` / `staging`, sous le mandat du propriétaire
 du 2026-12-15** (§11.10) : image CPL envoyée sur GHCR privé, PostgreSQL 17 déployé, service `cpl-produit` et son
 volume créés, variables saisies, `cpl-produit` déployé depuis l'image GHCR ; réception interne (`railway ssh`)
-**conforme** le 2026-12-15 (09:45–09:46), avec les limites de §11.10 ; ouverture aux utilisateurs interdite (§12). Ce qui
+**conforme** le 2026-12-15 (09:45–09:46), avec les limites de §11.10 ; ouverture aux utilisateurs interdite (§12).
+Extension du 2026-12-15, 11:50 (§11.11) : RegCheck autorisé **pour ce `staging` uniquement** (VIR `59ca8be`, image
+`484fbf8` sur GHCR privé, non encore déployée) ; RegCheck reste non qualifié, droits d'usage non établis. Ce qui
 précède §11.10 décrit la préparation et reste valable comme référence ; là où il diffère, §11.10 décrit ce qui a été
 fait. Les faits Railway cités viennent de sa documentation officielle (sources en fin de document) ou de
 l'exécution du 2026-12-15 ; ce qui n'y est pas garanti est signalé.
@@ -1336,6 +1338,42 @@ PGDR, CPL, GGM inchangés.
 `cpl-produit-test`, saisi par le propriétaire). `VIR_REGCHECK_TIMEOUT_MS` n'est pas créée (une variable vide empêche
 VIR de démarrer). L'identifiant d'API part dans la requête `GET` (paramètre `username`, forme documentée par
 RegCheck) : R5.3 le cherche dans les journaux du volume.
+
+**Image (CONSTATÉ, 2026-12-15).** Construite depuis PI `484fbf8` (contexte privé de `preparer_contexte.sh`, buildx
+`linux/amd64` émulé, Colima démarré puis arrêté). R0.2 : `COMPOSITION.installee` = PI `484fbf8…`, VIR `59ca8be…`,
+PGDR `c94d54f…`, CPL `ced7e4b…`, GGM `414591587d29…` ; `pg_dump`/`pg_restore`/`psql` 17.12 ; utilisateur `cpl-produit`
+10001 ; `VIR_PROVIDER_MODE` et toute variable `VIR_REGCHECK_*`/`VIR_VINCARIO_*` absentes de l'image ; aucun `.env`,
+`.db`, `.dump`, `.git` ; lanceurs de mêmes empreintes qu'à `69a5127` ; `rgm.yaml` installé = celui de `59ca8be`
+(SHA-256 `26d2637b…dae1a6`), RegCheck autorisé (FR, plaque), Vincario non. Garde K1 : code 2 pour un mode absent,
+`simulated` et `reel`. GHCR privé : `ghcr.io/paxtonef/cpl-produit:484fbf85d6d3789cefd65f2ee588a54932b83d89`, index
+`sha256:9c302c4b4f88417e1fe52a3cc2ff0a18f458e466994f736a96acdfed4513756e`, manifeste `linux/amd64`
+`sha256:6dcb8e188d9c378008f8f0a4842d6bdc9ae3fb1cd43b7b65c020fc209b38477b` (configuration `sha256:280ba5a1…add4`),
+empreintes recalculées égales ; lecture anonyme refusée (401). Image locale retirée, inventaire Docker inchangé.
+
+**IaC (`.railway/railway.ts`, F2 mis à jour).** Nouvelle étiquette d'image ; `VIR_REGCHECK_ENABLED`,
+`VIR_REGCHECK_USERNAME`, `VIR_REGCHECK_ENDPOINT` déclarées `preserve()`. `plan` de lecture (12:03, avant la saisie
+de l'identifiant) : `0 to add, 1 to change, 0 to destroy`, une seule ligne `source.image` (69a5127… → 484fbf8…),
+aucune ligne de variable. Le plan épinglé et l'`apply` ne viennent qu'une fois les trois variables présentes.
+
+**Variables (CONSTATÉ, 11:56).** `VIR_REGCHECK_ENABLED` et `VIR_REGCHECK_ENDPOINT` posées par le jeton de projet
+(`--skip-deploys`) : aucun déploiement ; le service porte 10 variables, aucune variable partagée.
+`VIR_REGCHECK_USERNAME` : saisie par le propriétaire (script hors dépôt `railway_regcheck_identifiant.sh` : cible
+vérifiée, Trousseau `cpl-produit-test`, saisie masquée par `security`, entrée standard de Railway, contrôle par
+empreinte, `railway logout`).
+
+**Réception R8 (scripts hors dépôt, préparés et essayés hors ligne).** Garde R1.6 : exactement RegCheck activé et
+configuré (conteneur et processus VIR), gouvernance installée `59ca8be` (empreinte de `rgm.yaml`, RegCheck autorisé
+pour une plaque française, Vincario refusé, seul RegCheck instancié comme adaptateur réel). Plaque saisie masquée
+par le propriétaire au lancement, transmise par l'entrée standard de `railway ssh`, jamais écrite ni en argument,
+masquée dans toutes les sorties. Une seule recherche facturée par exécution, annoncée, inscrite avant l'envoi,
+jamais relancée ; reprise après redémarrage et après panne par relecture (`GET`, aucun fournisseur consulté). Aucun
+compte créé (comptes A et B du jeu fictif) ; un véhicule, un dossier. Page de sécurité de PGDR chargée et relevée.
+Relevés R8 : adresse, TLS (poignée de main seule), réponse (statut, source RegCheck, `simulated: false`) ; quota :
+non observable par le produit (compte RegCheck du propriétaire).
+
+**Ordre restant.** 1) le propriétaire saisit `VIR_REGCHECK_USERNAME` ; 2) `plan` épinglé relu, `apply`, contrôles
+(déploiement réussi, `imageDigest` = index poussé, pré-déploiement, « Montage prêt », plan à jour, aucun domaine ni
+proxy TCP) ; 3) réception R8 par le propriétaire.
 
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
 

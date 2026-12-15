@@ -20,7 +20,9 @@ import { defineRailway, image, preserve, project, service, volume } from "railwa
 export const partial = "cpl-produit";
 
 // Image privée GHCR, étiquetée par le commit PI construit (R0.2). Aucun identifiant de registre ici.
-const IMAGE_CPL_PRODUIT = "ghcr.io/paxtonef/cpl-produit:69a512708c870f13f270dcc20b9da54f19e1cbc5";
+// Composition de test de `staging` (VIR 59ca8be, RegCheck autorisé pour cpl-produit-test / staging uniquement,
+// décision du propriétaire du 2026-12-15, 11:50 ; docs/GUIDE_RAILWAY.md §11.11). Précédente : 69a5127….
+const IMAGE_CPL_PRODUIT = "ghcr.io/paxtonef/cpl-produit:484fbf85d6d3789cefd65f2ee588a54932b83d89";
 
 export default defineRailway((ctx) => {
   // Valeurs relevées sur Railway après le premier `apply` (cas 2 du `plan` n° 2), jamais estimées.
@@ -54,6 +56,11 @@ export default defineRailway((ctx) => {
       SAUVEGARDE_EXTERNE_SCRIPT: preserve(),
       PGDR_V1_MANIFEST: preserve(),
       CPL_MAINTENANCE: preserve(),
+      // Fournisseur réel RegCheck, `staging` uniquement (§11.11) : valeurs hors fichier (identifiant d'API secret,
+      // Trousseau). `VIR_REGCHECK_TIMEOUT_MS` non déclarée, non créée. Aucune variable `VIR_VINCARIO_*`.
+      VIR_REGCHECK_ENABLED: preserve(),
+      VIR_REGCHECK_USERNAME: preserve(),
+      VIR_REGCHECK_ENDPOINT: preserve(),
     },
   });
 
