@@ -5,7 +5,8 @@ du 2026-12-15** (§11.10) : image CPL envoyée sur GHCR privé, PostgreSQL 17 d�
 volume créés, variables saisies, `cpl-produit` déployé depuis l'image GHCR ; réception interne (`railway ssh`)
 **conforme** le 2026-12-15 (09:45–09:46), avec les limites de §11.10 ; ouverture aux utilisateurs interdite (§12).
 Extension du 2026-12-15, 11:50 (§11.11) : RegCheck autorisé **pour ce `staging` uniquement** (VIR `59ca8be`, image
-`484fbf8` sur GHCR privé, non encore déployée) ; RegCheck reste non qualifié, droits d'usage non établis. Ce qui
+`484fbf8` sur GHCR privé, **déployée le 2026-12-15 à 13:33**, réception R8 à faire) ; RegCheck reste non qualifié,
+droits d'usage non établis. Ce qui
 précède §11.10 décrit la préparation et reste valable comme référence ; là où il diffère, §11.10 décrit ce qui a été
 fait. Les faits Railway cités viennent de sa documentation officielle (sources en fin de document) ou de
 l'exécution du 2026-12-15 ; ce qui n'y est pas garanti est signalé.
@@ -1371,9 +1372,21 @@ compte créé (comptes A et B du jeu fictif) ; un véhicule, un dossier. Page de
 Relevés R8 : adresse, TLS (poignée de main seule), réponse (statut, source RegCheck, `simulated: false`) ; quota :
 non observable par le produit (compte RegCheck du propriétaire).
 
-**Ordre restant.** 1) le propriétaire saisit `VIR_REGCHECK_USERNAME` ; 2) `plan` épinglé relu, `apply`, contrôles
-(déploiement réussi, `imageDigest` = index poussé, pré-déploiement, « Montage prêt », plan à jour, aucun domaine ni
-proxy TCP) ; 3) réception R8 par le propriétaire.
+**Déploiement (CONSTATÉ, 2026-12-15).** `VIR_REGCHECK_USERNAME` saisie par le propriétaire à 13:09 (Trousseau =
+Railway par empreinte, aucun déploiement). 13:32 : jeton de projet présent ; cible exacte ; sur `cpl-produit`,
+exactement `VIR_REGCHECK_ENABLED` (`true`), `VIR_REGCHECK_ENDPOINT` (adresse attendue), `VIR_REGCHECK_USERNAME` (non
+vide), aucune `VIR_VINCARIO_*`, aucune variable partagée (11 variables, noms seulement). `plan` n° 5 épinglé
+(arbre `.railway` `8ba98d74…` = commit `44496b1`, `changeSetHash sha256:4b435344…205a`) : une seule ligne,
+`source.image` 69a5127… → 484fbf85…, `safe`, non destructif ; relu conforme. `apply` du plan épinglé 13:32:47.
+Déploiement `fa1c812f-4f14-4700-8445-65f74a88fc20` : **SUCCESS** 13:33:18 ; `imageDigest
+sha256:9c302c4b…756e` = index poussé ; `plan: pro` ; manifeste : `startCommand` nul, `preDeployCommand` `taches.sh
+migrer`, `/health`, une réplique, Amsterdam, volume `/data`, identifiants de registre présents. Pré-déploiement :
+`pi_auth schema version 4`, `031 (head)`, avant le montage du volume, sans « Montage prêt ». Démarrage : volume
+13:33:13, avertissement de conservation (attendu), « Montage prêt … VIR 127.0.0.1:8001 (real) » 13:33:16.
+`plan --detailed-exit-code` : à jour, code 0. Aucun domaine ni proxy TCP sur `cpl-produit` et `Postgres`.
+Déploiement `76c9c07f…` passé à `REMOVED`.
+
+**Reste :** réception R8 par le propriétaire (`railway login`, `railway_reception_proprietaire.sh`).
 
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
 
