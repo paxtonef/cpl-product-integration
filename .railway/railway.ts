@@ -1,8 +1,8 @@
 // Infrastructure as Code Railway du service cpl-produit (décision de travail K11 du propriétaire,
-// 2026-10-28 : TypeScript, périmètre limité). PRÉPARÉ, JAMAIS ÉVALUÉ PAR RAILWAY : aucun `railway config
-// plan` ni `apply` n'a été exécuté. Tout `apply` exige un `plan` relu, la revue et une autorisation
-// distincte du propriétaire (docs/GUIDE_RAILWAY.md §11.9, docs/RECEPTION_RAILWAY.md R1.0). Aucun `apply`
-// automatique, aucune CI.
+// 2026-10-28 : TypeScript, périmètre limité). État F2 (état durable, décision B du 2026-10-30), pour
+// `cpl-produit-test` / `staging` (mandat du propriétaire du 2026-12-15 ; F1 appliqué ce jour, F2 appliqué après
+// les identifiants du registre, docs/GUIDE_RAILWAY.md §11.10). Tout `apply` exige un `plan` relu
+// (docs/GUIDE_RAILWAY.md §11.9, docs/RECEPTION_RAILWAY.md R1.0). Aucun `apply` automatique, aucune CI.
 //
 // Partial nommé : le fichier ne possède que ce qu'il déclare (service.cpl-produit,
 // volume.cpl-produit-data) ; le service PostgreSQL, non déclaré, n'est ni possédé ni supprimé par ce
@@ -12,17 +12,23 @@
 // Aucun secret : les valeurs secrètes et celles qui dépendent de Railway sont saisies dans l'interface
 // (scellées pour les secrets) et seulement déclarées `preserve()` ici.
 //
-// Restent dans l'interface : source (image privée, identifiants du registre), délai du pré-déploiement,
-// politique de redémarrage, adresse générée, taille et région du volume, toute commande de démarrage
-// (aucune : le champ doit rester vide, garde K1).
-import { defineRailway, preserve, project, service, volume } from "railway/iac";
+// Hors fichier : identifiants du registre (jamais ici), valeurs des variables `preserve()`, région du service
+// (`europe-west4-drams3a`, posée hors fichier), adresse générée (aucune). Politique de redémarrage et délai du
+// pré-déploiement : ne rien saisir. Commande de démarrage : aucune, le champ reste vide (garde K1).
+import { defineRailway, image, preserve, project, service, volume } from "railway/iac";
 
 export const partial = "cpl-produit";
 
+// Image privée GHCR, étiquetée par le commit PI construit (R0.2). Aucun identifiant de registre ici.
+const IMAGE_CPL_PRODUIT = "ghcr.io/paxtonef/cpl-produit:69a512708c870f13f270dcc20b9da54f19e1cbc5";
+
 export default defineRailway((ctx) => {
-  const donnees = volume("cpl-produit-data");
+  // Valeurs relevées sur Railway après le premier `apply` (cas 2 du `plan` n° 2), jamais estimées.
+  // `region` ne se change plus (destructif) ; `sizeMB` ne se réduit pas.
+  const donnees = volume("cpl-produit-data", { region: "europe-west4-drams3a", sizeMB: 5000 });
 
   const cplProduit = service("cpl-produit", {
+    source: image(IMAGE_CPL_PRODUIT),
     replicas: 1,
     volumeMounts: {
       "/data": donnees,
@@ -39,11 +45,20 @@ export default defineRailway((ctx) => {
       VIR_DATA_ENCRYPTION_KEY: preserve(),
       PGDR_IDENTITY_HANDOFF_TOKEN: preserve(),
       PI_LOGIN_THROTTLE_SECRET: preserve(),
+      // Exploitation : sans effet tant qu'elles n'existent pas ; évitent une suppression proposée.
+      PI_CONSERVATION_IDENTIFIANTS_JOURS: preserve(),
+      PI_CONSERVATION_DOSSIERS_JOURS: preserve(),
+      PI_CONSERVATION_MEDIAS_JOURS: preserve(),
+      PI_CONSERVATION_JOURNAUX_JOURS: preserve(),
+      PI_CONSERVATION_SAUVEGARDES_JOURS: preserve(),
+      SAUVEGARDE_EXTERNE_SCRIPT: preserve(),
+      PGDR_V1_MANIFEST: preserve(),
+      CPL_MAINTENANCE: preserve(),
     },
   });
 
-  // Nom du projet : `project()` l'exige (type `string`). Sous la CLI 5.42.1, le contexte est vide : le repli,
-  // cible cadrée D3, est utilisé, et le nom n'entre pas dans le diff. Une autre version peut remplir le contexte.
+  // Nom du projet : `project()` l'exige (type `string`). Repli : cible cadrée D3 ; sous la CLI 5.82.0, le
+  // `plan` affiche « Project cpl-produit-test » et aucun renommage (constaté le 2026-12-15).
   return project(ctx.projectName ?? "cpl-produit-test", {
     resources: [cplProduit, donnees],
   });

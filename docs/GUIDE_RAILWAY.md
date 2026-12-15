@@ -1,8 +1,11 @@
 # Guide Railway — préparation du déploiement
 
-**Statut : préparation.** Aucun projet, service, volume, registre ni variable Railway n'a été créé ; aucune
-image n'a été envoyée ; aucun déploiement n'a été exécuté. Les faits Railway cités viennent de sa
-documentation officielle (sources en fin de document) ; ce qui n'y est pas garanti est signalé.
+**Statut (2026-12-15) : mise en place en cours dans `cpl-produit-test` / `staging`, sous le mandat du propriétaire
+du 2026-12-15** (§11.10) : image CPL envoyée sur GHCR privé, PostgreSQL 17 déployé, service `cpl-produit` et son
+volume créés, variables saisies ; `cpl-produit` **non déployé** (identifiants du registre : forfait Pro). Ce qui
+précède §11.10 décrit la préparation et reste valable comme référence ; là où il diffère, §11.10 décrit ce qui a été
+fait. Les faits Railway cités viennent de sa documentation officielle (sources en fin de document) ou de
+l'exécution du 2026-12-15 ; ce qui n'y est pas garanti est signalé.
 
 **Base PI (mise à jour du 2026-10-28) :** branche `railway-prep-v1`, créée depuis la consolidation validée
 `302c01b` (`integration-frontend-v1-pi`), qui descend de `pi-railway-proxy` @ `10d4cea` sans modifier
@@ -1202,6 +1205,62 @@ Documentation courante, à confirmer par l'aide de la version installée : `rail
 `railway autoupdate disable` et la variable `RAILWAY_NO_AUTO_UPDATE` (`/cli/autoupdate`) ; `plan --detailed-exit-code`
 « Exit `2` when changes are pending and `0` when none are pending » (`/cli/config`), option présente à 5.42.1 (code
 lu), refusée par `apply`.
+
+### 11.10 Exécution du 2026-12-15 (mandat du propriétaire)
+
+Mandat du propriétaire du 2026-12-15 (01:04 et 01:13), qui prime sur les mentions « non autorisé », « différée » ou
+« à ratifier » des sections précédentes pour la cible `cpl-produit-test` / `staging` : D2 (Hobby tant que Pro n'est
+pas indispensable, Pro accepté, 30 USD/mois de référence), D (version compatible de la CLI), C (Amsterdam,
+`europe-west4-drams3a`), D11 (GHCR privé ; stockage externe des sauvegardes exigé avant l'ouverture aux
+utilisateurs, pas avant ce test), méthode de provenance R1.7 fixée (cinq contrôles cumulés). Journal détaillé hors
+dépôt : `RAILWAY_EXECUTION_JOURNAL.md`. Statuts : CONSTATÉ (exécution), DÉDUIT, NON ÉTABLI.
+
+**Outils.** CLI Railway **5.82.0** (Homebrew), `RAILWAY_NO_AUTO_UPDATE=1`, jeton de projet `RAILWAY_TOKEN`, sans
+`login` ni `link` ; le jeton ne voit que `cpl-produit-test` / `staging`. SDK `railway` 3.16.0 (`npm ci
+--ignore-scripts`). Moteur de conteneurs : colima 0.9.1 (client docker 29.9.2, buildx 0.39.1), démarré pour la
+construction puis arrêté.
+
+**Faits de la CLI 5.82.0 avec un jeton de projet (CONSTATÉ).**
+- `railway service scale`, `railway usage` et la lecture du forfait de l'espace sont refusés (« Unauthorized ») ;
+  `railway api` (API publique GraphQL) est accepté pour le projet : la région d'un service se pose par
+  `serviceInstanceUpdate { multiRegionConfig }`, un volume se crée par `volumeCreate` (région comprise), la source
+  et `autoUpdates` d'un service hors IaC par `environmentPatchCommit`.
+- `railway config plan --out <fichier>` écrit un plan épinglé (hachage du changement, étiquette de configuration,
+  arbre `.railway` du commit) ; `railway config apply --plan <fichier> --yes` applique **exactement** ce plan, sans
+  réévaluer le fichier : c'est la forme retenue pour « un `apply` précédé de son `plan` relu ».
+- Le `plan` n'a montré ni le nom du projet (aucun renommage) ni la région du service ; il montre la région et la
+  taille du volume.
+- `railway variable set --stdin NOM` lit la valeur sur l'entrée standard : forme retenue pour les secrets
+  (depuis le Trousseau macOS, service `cpl-produit-test`). Aucune commande de scellement (CLI ni API) : scellement
+  dans l'interface.
+- Identifiants de registre privé : refusés hors forfait Pro (« Private registry credentials can only be set for Pro
+  users »), y compris par l'API.
+- Métadonnées d'un déploiement (`deployment { meta }`) : `imageDigest` donne l'**empreinte complète** de la
+  référence tirée (l'écran n'en montre que le début).
+
+**Séquence réalisée.**
+
+| # | Opération | Résultat |
+|---|---|---|
+| 1 | Image construite depuis `69a5127` (R0.2, `linux/amd64` émulé) | `COMPOSITION.installee` conforme ; `pg_dump`/`pg_restore` 17.12 (majeure 17) ; garde K1 : code 2 hors `real` |
+| 2 | `ghcr.io/paxtonef/cpl-produit:69a512708c870f13f270dcc20b9da54f19e1cbc5` | index `sha256:b26565fb9ec51f7bba1ba8d76c489336ee0645a9eceba85d3c6d9e24a9332189`, manifeste `linux/amd64` `sha256:8eb338e1086a38836c05fd9cbc0dac59d2f873740fc628b7aab772540076bcbc` ; paquet **privé** (lecture anonyme refusée, 401) |
+| 3 | Service `cpl-produit` créé vide (`railway add --service`), région Amsterdam par l'API | aucune source, variable ni domaine |
+| 4 | `plan` n° 1 (F1) relu, puis `apply` n° 1 (plan épinglé) | création du volume `cpl-produit-data` (`/data`, `europe-west4-drams3a`, 5000 Mo), `/health`, pré-déploiement `T migrer`, deux littérales ; aucune ligne `Create service` ni `source` ; partial `cpl-produit` = exactement les deux ressources |
+| 5 | `plan` n° 2, de lecture | cas 2 (§11.9.7) : seule ligne `config.region`/`config.sizeMB` du volume ; aucun `apply` ; valeurs relevées reportées dans F2 |
+| 6 | Lecture GHCR de l'image PostgreSQL, juste avant création | index, manifeste `linux/amd64`, configuration identiques aux valeurs ratifiées ; PostgreSQL `17.11-1.pgdg13+2` |
+| 7 | Service `Postgres` hors IaC : service vide, région, variables, volume (`/var/lib/postgresql/data`, Amsterdam), source `ghcr.io/railwayapp-templates/postgres-ssl@sha256:5e806d28…3463e`, `autoUpdates` `disabled` | déployé ; « starting PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) on x86_64 » ; réseau privé seul (`postgres.railway.internal`) |
+| 8 | Variables de `cpl-produit` (secrets par l'entrée standard) | conformes au Trousseau par empreinte ; `DATABASE_URL` composée sur le réseau privé |
+| 9 | `.railway/railway.ts` à l'état **F2** (ce commit) | `plan` : une seule ligne, `source` (null → image GHCR) ; F2 appliqué après les identifiants du registre |
+
+Variables du service `Postgres` (hors IaC) : `POSTGRES_USER=cpl_produit`, `POSTGRES_DB=cpl_produit`,
+`PGDATA=/var/lib/postgresql/data/pgdata`, `POSTGRES_PASSWORD` (Trousseau), et, pour la `DATABASE_URL` composée,
+`PGHOST=${{RAILWAY_PRIVATE_DOMAIN}}`, `PGPORT=5432`, `PGUSER=${{POSTGRES_USER}}`,
+`PGPASSWORD=${{POSTGRES_PASSWORD}}`, `PGDATABASE=${{POSTGRES_DB}}`. `PI_PUBLIC_ORIGIN` vaut
+`https://cpl-produit-test.invalid` : aucune adresse publique n'est attribuée (réception par `railway ssh`, R1.0 point 4).
+
+**Restant, dans l'ordre :** forfait Pro et identifiants du registre (propriétaire) ; `plan` et `apply` de F2 ;
+déploiement de `cpl-produit` ; R1.7 (K8 et provenance) ; réception par `railway ssh` ; scellement des variables et
+contrôle à l'écran de « Turn off auto updates » (propriétaire).
 
 ## 12. Décisions et conditions ouvertes (2026-10-28 ; mises à jour du 2026-10-29 et du 2026-10-30)
 
