@@ -1314,17 +1314,18 @@ conservation : données échues selon une politique non décidée). Proposition 
 **Restant :** scellement des variables et contrôle à l'écran de « Turn off auto updates » (propriétaire) ; décision
 R10 ; conditions d'ouverture de §12 (D9, D10, D11, D12, R6 à R9). Forfait Pro constaté (écran et API, 03:44).
 
-**Scellement : contrôle du 2026-12-15, 18:13–18:15 (jeton de projet, aucune valeur affichée) : NON FAIT.**
-`Variable.isSealed` (lisible par le jeton de projet) vaut `false` pour les 20 variables de l'environnement. L'action
-à l'écran du propriétaire (18:08–18:12) est restée un changement en attente, `environmentStagedChanges` au statut
-`STAGED`, lisible en clair par le jeton (`variablesRedacted: false`) : il porte, pour les six variables visées
-(`VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET`,
-`VIR_REGCHECK_USERNAME`, `POSTGRES_PASSWORD`), la valeur littérale `*****` et aucun scellement. Le déployer
-remplacerait les secrets (DÉDUIT : pré-déploiement en échec d'authentification, clé de chiffrement de VIR perdue).
-Correctif ni appliqué ni abandonné par l'exécutant ; redéploiement non exécuté ; service en marche intact. Le mot de
-passe de la base reste lisible par l'API par `POSTGRES_PASSWORD`, et par référence par `PGPASSWORD` et
-`DATABASE_URL` (valeurs rendues). À faire (propriétaire) : abandonner le changement en attente sans le déployer, puis
-« Seal » depuis le menu de chaque variable, sans éditeur de valeur ; nouveau contrôle avant tout déploiement.
+**Scellement (2026-12-15).** Fait à l'écran par le propriétaire : changement en attente appliqué à 18:16:43
+(correctif `05f24f51…`) ; `Variable.isSealed` (lisible par le jeton de projet) vaut `true` pour exactement
+`VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET`,
+`VIR_REGCHECK_USERNAME` (`cpl-produit`) et `POSTGRES_PASSWORD` (`Postgres`). L'application n'a déclenché **aucun
+déploiement** : `fa1c812f…` reste actif, dernier démarrage 12:49:39, donc antérieur au scellement. Faits de l'API
+(CONSTATÉ) : les valeurs scellées reviennent nulles de `variables(...)` ; une variable non scellée qui référence une
+variable scellée (`PGPASSWORD`, `DATABASE_URL`) est rendue avec une partie **vide** ; `environmentPatches` et
+`environmentStagedChanges` rendent **toutes** les valeurs sous la forme `*****`, même non secrètes et malgré
+`variablesRedacted: false`. Ce masquage a d'abord été lu à tort (18:14) comme une valeur littérale qui remplacerait
+les secrets. Intégrité des valeurs scellées : indéterminable par l'API ; à vérifier dans un conteneur d'un nouveau
+déploiement (pré-déploiement jusqu'à la base, puis empreintes comparées au Trousseau par le propriétaire). VIR
+n'écrit rien sans clé valide (`EncryptionUnavailable`).
 
 ### 11.11 Fournisseur réel RegCheck en `staging` (extension du mandat, 2026-12-15, 11:50)
 
