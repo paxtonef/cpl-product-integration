@@ -1,6 +1,9 @@
 # Guide Railway — préparation du déploiement
 
-**Statut (2026-12-15) : mise en place en cours dans `cpl-produit-test` / `staging`, sous le mandat du propriétaire
+**Production (2026-12-25) : `cpl-produit-prod` déployé, sans fournisseur VIR ; ouverture aux testeurs non prononcée
+(R6 et R7 restent à exécuter par le propriétaire) : §13.**
+
+**Statut de `staging` (2026-12-15) : mise en place en cours dans `cpl-produit-test` / `staging`, sous le mandat du propriétaire
 du 2026-12-15** (§11.10) : image CPL envoyée sur GHCR privé, PostgreSQL 17 déployé, service `cpl-produit` et son
 volume créés, variables saisies, `cpl-produit` déployé depuis l'image GHCR ; réception interne (`railway ssh`)
 **conforme** le 2026-12-15 (09:45–09:46), avec les limites de §11.10 ; ouverture aux utilisateurs interdite (§12).
@@ -434,7 +437,8 @@ montage et les droits.
 
 Le dispositif local est complet et essayé (sauvegarde, contrôle d'intégrité, restauration sur cible isolée,
 vérification du résultat ; tests `test_conservation_sauvegardes`, `test_conservation_integration`,
-`test_railway_infra`). **Le transfert externe n'existe pas** : aucun fournisseur n'est choisi.
+`test_railway_infra`). Depuis le 2026-12-24, le transfert
+externe existe pour la production (Scaleway, §13.4) ; ce qui suit décrit l'interface.
 
 `SAUVEGARDE_EXTERNE_SCRIPT` (variable du service, chemin d'un exécutable lisible par `cpl-produit`) :
 - appelé par `taches.sh sauvegarde`, sous `cpl-produit`, sous le verrou des tâches, **après** un contrôle
@@ -1793,6 +1797,76 @@ Ajoutées le 2026-10-28 (complément ; aucune n'est prise ici) :
   (inchangés) : durées `PI_CONSERVATION_*` ; fournisseur VIR réel ; forfait Railway, plafond de coût et
   registre ; stockage externe des données persistantes et des sauvegardes ; traitement et signalement de
   l'incident Docker.
+
+## 13. Production `cpl-produit-prod` (exécution des 24 et 25 décembre 2026)
+
+### 13.1 Décisions du propriétaire (24 décembre 2026, 22:53)
+
+1. La règle « pas d'ouverture sans fournisseur VIR réel » (LIVRAISON §5 et §11, R8, R10) est **levée pour l'ouverture à des
+   testeurs** ; elle reste en vigueur pour toute ouverture au public.
+2. Pour la phase testeurs, les cinq durées `PI_CONSERVATION_*` valent `illimitee` et `VIR_RETENTION_DAYS` vaut 30 ; D4 et D6
+   ne sont pas requises à ce stade.
+3. La finition visuelle du frontend n'est pas exigée pour cette ouverture.
+4. La clé de chiffrement VIR de production aura une seconde copie hors du Trousseau du Mac.
+
+L'ouverture aux testeurs n'est prononcée qu'après R6 et R7 réussis par le propriétaire.
+
+### 13.2 Ressources
+
+| Élément | Valeur |
+|---|---|
+| Projet / environnement | `cpl-produit-prod` `ae4a71d4-5253-4477-9c7d-cad3659896b5` / `production` `6be2318c-8689-45f2-94a3-9d2f4375c1af` |
+| Service applicatif | `cpl-produit` `d4a61165-22bf-4d7b-ba9d-9df2e5347ead`, volume `cpl-produit-data` sur `/data`, 5000 Mo, Amsterdam |
+| PostgreSQL | `Postgres` `f63a9274-7059-4705-85a4-6b93ab969a24`, 17.11, réseau privé seul, volume de 50000 Mo (défaut du forfait Pro, non choisi) |
+| Adresse | `https://cpl-produit-production.up.railway.app` (port 8080), fournie par Railway |
+| Image | `ghcr.io/paxtonef/cpl-produit:32c0dd1c0fbe90595c922e80d120a7becbd62eed`, privée |
+| Empreintes | index `sha256:78042fc189110aff06637317d177d77fe2c646d590fb553dd604e1a81b819961` ; amd64 `sha256:d06a6bc5d4db889833c27fceeadf44a670f8b9590ec7a7ff7dbc9720ee1dc1e7` |
+| Composition | VIR `a4c0172`, PGDR `c94d54f`, CPL `ced7e4b` ; aucun fournisseur VIR ; toute identification reste `UNRESOLVED` |
+| Sauvegardes | seau Scaleway `cpl-prod-sauvegardes-d5c71774`, `fr-par`, privé, versionné |
+
+`deploy/COMPOSITION.env` décrit la production ; `deploy/COMPOSITION.staging.env` garde la composition de `staging` (VIR `59ca8be`).
+
+### 13.3 Étapes
+
+| Étape | Résultat |
+|---|---|
+| Script de sauvegarde externe (`d628c7d`) | 11 tests sur 11 ; essai réel sur le seau avec données fictives, relu et déchiffré à l'identique |
+| Image sans fournisseur (`32c0dd1`) | poussée, index relu identique, lecture anonyme refusée (401) |
+| PostgreSQL | déploiement `5d8f8315-0061-4ae3-a812-61abba09ca12`, empreinte d'image exacte |
+| Secrets | sept variables scellées : `POSTGRES_PASSWORD`, `VIR_SERVICE_TOKEN`, `VIR_DATA_ENCRYPTION_KEY`, `PGDR_IDENTITY_HANDOFF_TOKEN`, `PI_LOGIN_THROTTLE_SECRET`, `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` |
+| IaC `.railway/production.ts` | plan épinglé : 1 ajout, 14 modifications, 0 suppression ; plan suivant sans changement, code 0 |
+| Déploiement actif | `b97d6aa3-7ef2-4915-a87f-e877632f68e8`, « Montage prêt », VIR `real` |
+
+Contrôles extérieurs sans compte (25 décembre 2026) : certificat valide, TLS 1.2 et 1.3, TLS 1.1 refusé ; HTTP redirigé en 301 ;
+page de connexion servie ; API protégées en 401 ; CSP, HSTS, `X-Frame-Options: DENY`, `nosniff` présents ; aucun domaine ni
+proxy TCP sur PostgreSQL ; un seul domaine, port cible 8080. Le cookie `Secure` n'est émis qu'après une connexion réussie : il est
+contrôlé par le script de réception (R9.3).
+
+### 13.4 Sauvegarde externe
+
+`SAUVEGARDE_EXTERNE_SCRIPT` = `deploy/railway/sauvegarde_externe.py`, appelé par `taches.sh sauvegarde`. Chaque fichier est
+chiffré (CMS, AES-256-GCM, destinataire EC P-256), déposé sous `sauvegardes/<dossier>/`, puis relu en entier et comparé.
+`EMPREINTES.sha256` est déposé en dernier : son absence signale un envoi incomplet. Le conteneur ne porte que le certificat
+public ; la clé privée est dans le Trousseau du propriétaire. **Aucune sauvegarde n'est planifiée** : déclenchement manuel.
+
+### 13.5 Essai de restauration isolé
+
+`.railway/restauration.ts` décrit la cible temporaire (environnement `restauration` de `cpl-produit-prod`) : aucune adresse
+publique, aucun accès au stockage externe. Il n'est appliqué que par le script du propriétaire, en deux plans épinglés. La
+sauvegarde est rechiffrée sur le poste pour une clé éphémère de la cible : la clé privée des sauvegardes ne le quitte pas.
+Le propriétaire supprime ensuite cet environnement à l'écran.
+
+### 13.6 État de la réception
+
+| Étape | État au 25 décembre 2026 |
+|---|---|
+| R6, R7 | **non exécutées sur la production** ; scripts prêts, répétés en local avec l'image exacte |
+| R8 | non exécutée, levée pour les testeurs seulement (§13.1) |
+| R9 | R9.1, R9.2 et R9.4 constatées ; R9.3 à constater par le script de réception |
+| R10 | ouverte ; aucun compte créé en production |
+
+Échéances : jeton GHCR de lecture le **14 janvier 2027** (tout nouveau tirage de l'image échouerait ensuite) ; clé Scaleway le
+**24 décembre 2027** (les sauvegardes externes échoueraient ensuite).
 
 ## Sources (documentation Railway consultée le 2026-10-20 ; relue le 2026-10-28)
 

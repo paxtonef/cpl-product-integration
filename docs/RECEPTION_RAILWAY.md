@@ -288,6 +288,10 @@ le propriétaire** ; constater adresse, TLS, réponse et quota ; aucune donnée 
 
 ## R10. Fin de réception
 
+> Production `cpl-produit-prod` (2026-12-25) : R6 et R7 non exécutées ; R9.1, R9.2, R9.4 constatées, R9.3 à constater ; R10
+> ouverte. Décision du propriétaire du 2026-12-24 (22:53) : l'exigence de R8 est levée pour l'ouverture à des **testeurs**
+> seulement, et maintenue pour toute ouverture au public. Détail : `docs/GUIDE_RAILWAY.md` §13.
+
 - Supprimer les comptes et données fictifs, ou détruire l'environnement de réception, selon la décision du
   propriétaire ; retirer l'adresse publique si elle n'était attribuée que pour R9.
 - Procès-verbal : chaque étape, son statut, ses sorties ; liste des BLOQUANTS restants.

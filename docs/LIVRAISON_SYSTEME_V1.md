@@ -386,4 +386,6 @@ réel prêt (§5), sans lequel le déploiement public est bloqué** ; image reco
 (base validée `302c01b`), sans `VIR_PROVIDER_MODE` dans l'image (variable du service : `real`).
 Infrastructure préparée le 2026-10-28 (`railway-infra-prep-v1`) : `docs/GUIDE_RAILWAY.md` §11 et §12,
 vérifications en lecture seule (`taches.sh verifier`, `verifier-sauvegarde`), réception
-`docs/RECEPTION_RAILWAY.md` ; transfert externe des sauvegardes : interface définie, non réalisé.
+`docs/RECEPTION_RAILWAY.md` ; transfert externe des sauvegardes : réalisé
+pour la production (Scaleway), R6 et R7 restant à exécuter. Décision du 2026-12-24 (22:53) : le fournisseur VIR réel n'est pas
+exigé pour une ouverture à des testeurs ; il le reste pour le public (`docs/GUIDE_RAILWAY.md` §13).
