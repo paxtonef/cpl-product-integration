@@ -60,8 +60,17 @@ PI_CONSERVATION_DOSSIERS_JOURS=
 PI_CONSERVATION_MEDIAS_JOURS=
 PI_CONSERVATION_JOURNAUX_JOURS=
 PI_CONSERVATION_SAUVEGARDES_JOURS=
-# Transfert externe des sauvegardes : exécutable fourni par l'exploitant sur le volume (fournisseur non choisi)
+# Transfert externe des sauvegardes : script livré dans l'image (chiffrement pour une clé publique, copie vers Scaleway
+# Object Storage, relecture complète ; docs/GUIDE_RAILWAY.md §11.5). Autres variables : exigées par ce script.
+# SAUVEGARDE_EXTERNE_SCRIPT=/opt/cpl-produit/src/pi/deploy/railway/sauvegarde_externe.py
 SAUVEGARDE_EXTERNE_SCRIPT=
+SAUVEGARDE_S3_SEAU=
+SAUVEGARDE_S3_REGION=
+# certificat PUBLIC du destinataire (PEM en base64, une ligne) ; la clé privée ne va jamais dans Railway
+SAUVEGARDE_CERTIFICAT=
+# secrets (scellés) : clé d'API limitée à l'Object Storage
+SCW_ACCESS_KEY=
+SCW_SECRET_KEY=
 # Délai de grâce à l'arrêt (0 par défaut chez Railway) : au moins 15 s
 RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15
 # Notice revue (hors image, sur le volume) : absente tant qu'aucune notice n'est installée
