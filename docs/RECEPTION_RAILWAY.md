@@ -247,7 +247,10 @@ fictives de R4.
    envoi), puis `Transfert externe terminé`, code 0. Sans script : code 3 (**pas** une sauvegarde externe).
 2. Sur un poste de confiance : rapatrier la copie depuis le stockage externe, puis
    `SOURCE=<copie> deploy/verifier_sauvegarde.sh` → `Sauvegarde vérifiée` (même dossier, mêmes empreintes).
-3. Les sauvegardes natives des volumes Railway, si elles sont activées, **ne remplacent pas** cette étape :
+3. Production (`cpl-produit-prod`, depuis le 25 décembre 2026) : la même tâche part aussi chaque jour à 03:00 UTC, sans
+   intervention (`docs/GUIDE_RAILWAY.md` §13.7) ; `taches.sh verifier` signale la dernière exécution. Une sauvegarde manuelle
+   lancée pendant une sauvegarde planifiée est refusée (code 4, verrou des tâches).
+4. Les sauvegardes natives des volumes Railway, si elles sont activées, **ne remplacent pas** cette étape :
    elles se restaurent dans le même projet et le même environnement, et l'effacement d'un volume supprime ses
    sauvegardes (`docs/GUIDE_RAILWAY.md` §11).
 

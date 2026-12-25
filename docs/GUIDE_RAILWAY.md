@@ -1819,8 +1819,8 @@ L'ouverture aux testeurs n'est prononcée qu'après R6 et R7 réussis par le pro
 | Service applicatif | `cpl-produit` `d4a61165-22bf-4d7b-ba9d-9df2e5347ead`, volume `cpl-produit-data` sur `/data`, 5000 Mo, Amsterdam |
 | PostgreSQL | `Postgres` `f63a9274-7059-4705-85a4-6b93ab969a24`, 17.11, réseau privé seul, volume de 50000 Mo (défaut du forfait Pro, non choisi) |
 | Adresse | `https://cpl-produit-production.up.railway.app` (port 8080), fournie par Railway |
-| Image | `ghcr.io/paxtonef/cpl-produit:32c0dd1c0fbe90595c922e80d120a7becbd62eed`, privée |
-| Empreintes | index `sha256:78042fc189110aff06637317d177d77fe2c646d590fb553dd604e1a81b819961` ; amd64 `sha256:d06a6bc5d4db889833c27fceeadf44a670f8b9590ec7a7ff7dbc9720ee1dc1e7` |
+| Image | `ghcr.io/paxtonef/cpl-produit:0d141064b460342d657e52048272311e952f3848`, privée, depuis le 25 décembre 2026 (13:07 UTC) ; avant : `32c0dd1` |
+| Empreintes | index `sha256:05a0cbe79d58810871007167b224b71a267a5fc6767572e4393d6f2ed3db0a95` ; amd64 `sha256:29769428fe035f4e27b305a317fec51681c1cfefb9a5998a48c7838f7cfd53ef` (avant, `32c0dd1` : index `sha256:78042fc1…9961`, amd64 `sha256:d06a6bc5…c1e7`) |
 | Composition | VIR `a4c0172`, PGDR `c94d54f`, CPL `ced7e4b` ; aucun fournisseur VIR ; toute identification reste `UNRESOLVED` |
 | Sauvegardes | seau Scaleway `cpl-prod-sauvegardes-d5c71774`, `fr-par`, privé, versionné |
 
@@ -1847,7 +1847,8 @@ contrôlé par le script de réception (R9.3).
 `SAUVEGARDE_EXTERNE_SCRIPT` = `deploy/railway/sauvegarde_externe.py`, appelé par `taches.sh sauvegarde`. Chaque fichier est
 chiffré (CMS, AES-256-GCM, destinataire EC P-256), déposé sous `sauvegardes/<dossier>/`, puis relu en entier et comparé.
 `EMPREINTES.sha256` est déposé en dernier : son absence signale un envoi incomplet. Le conteneur ne porte que le certificat
-public ; la clé privée est dans le Trousseau du propriétaire. **Aucune sauvegarde n'est planifiée** : déclenchement manuel.
+public ; la clé privée est dans le Trousseau du propriétaire. Depuis le 25 décembre 2026, une sauvegarde part aussi chaque jour
+sans intervention (§13.7).
 
 ### 13.5 Essai de restauration isolé
 
@@ -1860,13 +1861,51 @@ Le propriétaire supprime ensuite cet environnement à l'écran.
 
 | Étape | État au 25 décembre 2026 |
 |---|---|
-| R6, R7 | **non exécutées sur la production** ; scripts prêts, répétés en local avec l'image exacte |
+| R1 à R6, R9 | **réussies** par le propriétaire (script `railway_prod_reception.sh`, fin à 01:05) ; sauvegarde vérifiée `pi-sauvegarde-20261225T000450Z` |
+| R7 | **réussie** à 11:56 (`railway_prod_restauration.sh`, reprise après correction du défaut de la CLI 5.82.0) ; environnement `restauration` **supprimé** ensuite par le propriétaire |
 | R8 | non exécutée, levée pour les testeurs seulement (§13.1) |
-| R9 | R9.1, R9.2 et R9.4 constatées ; R9.3 à constater par le script de réception |
-| R10 | ouverte ; aucun compte créé en production |
+| R10 | comptes fictifs de réception désactivés ; **premier compte de testeur créé à 12:22** |
+
+**La production est ouverte aux testeurs depuis le 25 décembre 2026** (après R6 et R7 réussies, §13.1). Elle reste fermée au
+public (R8).
 
 Échéances : jeton GHCR de lecture le **14 janvier 2027** (tout nouveau tirage de l'image échouerait ensuite) ; clé Scaleway le
 **24 décembre 2027** (les sauvegardes externes échoueraient ensuite).
+
+### 13.7 Sauvegarde automatique quotidienne (25 décembre 2026)
+
+Demande du propriétaire du 25 décembre 2026 à 12:26. `deploy/railway/sauvegarde_planifiee.py`, lancé par `demarrer.sh` quand
+`SAUVEGARDE_PLANIFIEE=quotidienne` (déclarée dans `.railway/production.ts`, absente du staging et de la cible de restauration) et
+hors maintenance, dans le conteneur de `cpl-produit`, sous `cpl-produit`, détaché du montage (`setsid`, parent PID 1).
+
+| Règle | Mise en œuvre |
+|---|---|
+| Quoi | exactement `taches.sh sauvegarde` : K8, copie sur le volume, vérification, envoi chiffré et relu (§13.4) |
+| Quand | chaque jour à 03:00 UTC (`SAUVEGARDE_PLANIFIEE_HEURE`, défaut) ; décision chaque minute |
+| Redémarrage | état du jour écrit sur le volume avant le lancement : jamais deux le même jour ; si l'heure est passée sans exécution, rattrapage 5 min après le démarrage ; une exécution interrompue est reprise une fois |
+| Exclusion | `taches.sh` tient désormais le verrou `/data/verrous/taches.lock` sur toute la sauvegarde (copie, vérification, envoi) ; verrou tenu : report de 5 min, rien n'est fait ; rien en maintenance ni avec `RESTAURATION_A_PURGER` ; un seul planificateur (`/data/verrous/sauvegarde_planifiee.lock`) |
+| Montage | processus séparé, priorité basse (`nice`, `ionice`) ; son échec n'arrête ni PI, ni VIR, ni PGDR |
+| Trace | `/data/montage/sauvegarde_planifiee.log` : une ligne par exécution (début, fin, résultat, nom, taille, espace libre), aussi dans les journaux Railway ; `sauvegarde_planifiee.etat` ; `sauvegarde_planifiee.derniere_sortie` (secrets masqués) ; `taches.sh verifier` signale la dernière exécution |
+| Suppression | aucune, ni locale ni distante (conservation `illimitee`) |
+
+Tests : `tests/test_sauvegarde_planifiee.py` (exécution nominale, échec de l'envoi, verrou tenu, second planificateur, redémarrage
+le même jour, interruption, maintenance, restauration inachevée, configuration refusée, point d'entrée). Essai de l'image en
+local (PostgreSQL 17 jetable, sans clés Scaleway) : planificateur détaché sous `cpl-produit`, sauvegarde vérifiée, envoi refusé
+noté en une ligne, montage en service (`/health` 200), aucun second lancement après redémarrage.
+
+Déploiement (25 décembre 2026) : commits `0d14106` (code) et `6f1c49c` (IaC) ; plan épinglé (`changeSetHash
+sha256:55daf818…f697`, arbre `.railway` `f985426c…`) : 0 ajout, 2 modifications (`SAUVEGARDE_PLANIFIEE`, `source.image`),
+0 suppression ; appliqué à 13:07 UTC. Déploiement `0862fc7d-8bd3-40fd-8e5b-32d1381a0bb8` **SUCCESS**, `imageDigest` égal à l'index
+poussé ; pré-déploiement jusqu'à `031 (head)` ; « Montage prêt … VIR (real) » à 13:08:04 ; interruption d'environ 20 s. Plan
+suivant sans changement (code 0). Scellement inchangé (les sept mêmes variables). Contrôles extérieurs sans compte conformes
+(HTTPS, TLS 1.2 et 1.3, TLS 1.1 refusé, HTTP en 301, en-têtes, API en 401, ports 5432, 8001, 8002, 8080 fermés).
+
+**Première sauvegarde automatique** (rattrapage) : `pi-sauvegarde-20261225T131301Z`, 13:13:00–13:13:06 UTC, **réussie**
+(copie externe chiffrée et vérifiée), 175 718 octets, 4819 Mo libres sur le volume. Prochaine : 26 décembre 2026, 03:00 UTC.
+
+**Volume.** Les copies locales s'accumulent sans limite sur `cpl-produit-data` (5000 Mo). À taille constante, le volume tiendrait
+environ 75 ans ; chaque sauvegarde étant complète, l'échéance dépend de la croissance des données : +10 Ko par jour → plein vers
+août 2029 ; +100 Ko par jour → vers octobre 2027. Conservation et taille du volume : décision du propriétaire.
 
 ## Sources (documentation Railway consultée le 2026-10-20 ; relue le 2026-10-28)
 
