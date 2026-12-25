@@ -134,6 +134,29 @@ if [ -n "${SAUVEGARDE_EXTERNE_SCRIPT:-}" ] && [ -x "$SAUVEGARDE_EXTERNE_SCRIPT" 
 else
   bloquant "SAUVEGARDE_EXTERNE_SCRIPT absent ou non exécutable : aucune sauvegarde externe"
 fi
+# Sauvegarde planifiée (deploy/railway/sauvegarde_planifiee.py) : état de la dernière exécution, sans rien lancer.
+etat_planif="${MONTAGE_DIR:-/nonexistent}/sauvegarde_planifiee.etat"
+lire_planif() { sed -n "s/^$1=//p" "$etat_planif" 2>/dev/null | head -n 1; }
+if [ "${SAUVEGARDE_PLANIFIEE:-}" != quotidienne ]; then
+  attention "SAUVEGARDE_PLANIFIEE=quotidienne absente : aucune sauvegarde ne part sans déclenchement manuel"
+elif [ ! -f "$etat_planif" ]; then
+  attention "sauvegarde planifiée active, aucune exécution encore notée ($etat_planif absent)"
+else
+  p_jour="$(lire_planif jour)"; p_statut="$(lire_planif statut)"; p_nom="$(lire_planif sauvegarde)"
+  p_fin="$(lire_planif fin)"
+  p_age="$(python -c 'import datetime as d, sys
+try:
+    f = d.datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00"))
+    print(int((d.datetime.now(d.timezone.utc) - f).total_seconds() // 3600))
+except ValueError:
+    print("")' "$p_fin" 2>/dev/null)"
+  if [ "$p_statut" = reussie ] && [ -n "$p_age" ] && [ "$p_age" -lt 26 ]; then
+    ok "dernière sauvegarde planifiée réussie : ${p_nom:-?} (il y a ${p_age} h)"
+  else
+    attention "dernière sauvegarde planifiée : jour ${p_jour:-?}, statut ${p_statut:-?}${p_nom:+, $p_nom}${p_age:+, il y a $p_age h} (journal : sauvegarde_planifiee.log)"
+  fi
+  unset p_jour p_statut p_nom p_fin p_age
+fi
 
 if [ "$n_bloquants" -gt 0 ]; then
   echo "Résultat : $n_bloquants BLOQUANT(S) — ouverture publique impossible en l'état."

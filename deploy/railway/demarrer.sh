@@ -8,7 +8,9 @@
 #                      d'entrée est celui de la production ; le mode simulé reste aux essais locaux qui lancent
 #                      scripts/lancer_montage.sh directement (hors de ce point d'entrée).
 #   CPL_MAINTENANCE=1  ne lance pas le montage (restauration, opérations à froid) : attente sans service,
-#                      arrêt propre sur SIGTERM.
+#                      arrêt propre sur SIGTERM ; ni la sauvegarde planifiée.
+#   SAUVEGARDE_PLANIFIEE=quotidienne  lance aussi, détachée du montage, la sauvegarde automatique quotidienne
+#                      (deploy/railway/sauvegarde_planifiee.py) ; absente : aucune.
 # Avec des arguments (commande de pré-déploiement passée au point d'entrée au lieu de le remplacer) : seule
 # « taches.sh <tâche> » ou « $PREFIX/src/pi/deploy/railway/taches.sh <tâche> » est acceptée et exécutée par
 # deploy/railway/taches.sh, dont le code est rendu ; ni volume, ni montage, ni contrôle du mode. Toute autre
@@ -49,4 +51,21 @@ if [ "${CPL_MAINTENANCE:-}" = 1 ]; then
   trap 'exit 0' INT TERM
   while :; do sleep 2 & wait $!; done
 fi
+# Sauvegarde automatique quotidienne (deploy/railway/sauvegarde_planifiee.py), seulement si
+# SAUVEGARDE_PLANIFIEE=quotidienne : processus détaché du montage (setsid), qui n'en est ni le parent ni l'enfant
+# suivi ; son échec, ou son absence, n'arrête ni ne retarde le montage.
+planificateur="$PREFIX/src/pi/deploy/railway/sauvegarde_planifiee.py"
+case "${SAUVEGARDE_PLANIFIEE-}" in
+  "") echo "Sauvegarde planifiée : inactive (SAUVEGARDE_PLANIFIEE absente)." ;;
+  quotidienne)
+    if command -v setsid >/dev/null 2>&1; then
+      setsid -f "$PREFIX/venv/bin/python" -I "$planificateur" </dev/null \
+        || echo "Sauvegarde planifiée non lancée : le montage démarre sans elle." >&2
+    else
+      ( "$PREFIX/venv/bin/python" -I "$planificateur" </dev/null & ) \
+        || echo "Sauvegarde planifiée non lancée : le montage démarre sans elle." >&2
+    fi ;;
+  *) echo "Sauvegarde planifiée refusée : SAUVEGARDE_PLANIFIEE inattendue (seule « quotidienne » est admise) ;" \
+          "le montage démarre sans elle." >&2 ;;
+esac
 exec bash "$PREFIX/src/pi/scripts/lancer_montage.sh"

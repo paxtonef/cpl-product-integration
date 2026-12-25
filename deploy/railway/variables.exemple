@@ -71,6 +71,11 @@ SAUVEGARDE_CERTIFICAT=
 # secrets (scellés) : clé d'API limitée à l'Object Storage
 SCW_ACCESS_KEY=
 SCW_SECRET_KEY=
+# Sauvegarde automatique quotidienne (deploy/railway/sauvegarde_planifiee.py, lancée par demarrer.sh, détachée du
+# montage) : « quotidienne » en production seulement ; absente ailleurs (staging, cible de restauration) : aucune.
+# Heure en UTC, « HH:MM » (défaut 03:00) ; à ne poser que pour changer l'heure.
+SAUVEGARDE_PLANIFIEE=
+# SAUVEGARDE_PLANIFIEE_HEURE=03:00
 # Délai de grâce à l'arrêt (0 par défaut chez Railway) : au moins 15 s
 RAILWAY_DEPLOYMENT_DRAINING_SECONDS=15
 # Notice revue (hors image, sur le volume) : absente tant qu'aucune notice n'est installée
