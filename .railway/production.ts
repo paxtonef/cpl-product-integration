@@ -12,8 +12,9 @@ import { defineRailway, image, preserve, project, service, volume } from "railwa
 
 export const partial = "cpl-produit";
 
-// Composition V1 (VIR a4c0172 : aucun fournisseur réel autorisé), étiquetée par le commit PI construit.
-const IMAGE_CPL_PRODUIT = "ghcr.io/paxtonef/cpl-produit:32c0dd1c0fbe90595c922e80d120a7becbd62eed";
+// Composition V1 (VIR a4c0172 : aucun fournisseur réel autorisé), étiquetée par le commit PI construit
+// (0d14106 : 32c0dd1 et la sauvegarde automatique quotidienne, deploy/railway/sauvegarde_planifiee.py).
+const IMAGE_CPL_PRODUIT = "ghcr.io/paxtonef/cpl-produit:0d141064b460342d657e52048272311e952f3848";
 
 export default defineRailway(() => {
   // `region` ne se change plus (destructif) ; `sizeMB` ne se réduit pas.
@@ -45,6 +46,8 @@ export default defineRailway(() => {
       SAUVEGARDE_S3_SEAU: "cpl-prod-sauvegardes-d5c71774",
       SAUVEGARDE_S3_REGION: "fr-par",
       SAUVEGARDE_CERTIFICAT: preserve(), // certificat public
+      // Sauvegarde automatique quotidienne à 03:00 UTC (demande du propriétaire du 2026-12-25, 12:26).
+      SAUVEGARDE_PLANIFIEE: "quotidienne",
       SCW_ACCESS_KEY: preserve(),
       SCW_SECRET_KEY: preserve(),
       DATABASE_URL: preserve(),
